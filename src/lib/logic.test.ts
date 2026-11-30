@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { parseCsv } from "./csv";
-import { addDays, diffDays } from "./dates";
+import { addDays, diffDays, parseDay } from "./dates";
 import { initialState, nextInterval, replay, retrievability, review, SchedulingState, Stars } from "./scheduler";
-import { computeStreak } from "./streak";
+import { computeStreak, graceDay, streakAt } from "./streak";
 import { computeProgress, formatEta, lastWeeks, secondsPerCard } from "./progress";
 import { poolAdditions, Store } from "./db";
 import { backToLearn, breakAt, dayCompleted, GRADUATION_INTERVAL, insertRandom, learnStep, requeue, streakNewTarget } from "./learn";
@@ -104,6 +104,15 @@ describe("streak", () => {
     expect(computeStreak(days, T)).toEqual({ current: 3, best: 3, studiedToday: false });
     expect(computeStreak([...days, T], T)).toEqual({ current: 4, best: 4, studiedToday: true });
     expect(computeStreak(["2026-11-10", "2026-11-11"], T).current).toBe(0);
+  });
+
+  it("bufor nocny: przed 3:00 wczorajsza seria nie wygląda na przerwaną", () => {
+    const days = ["2026-11-14", "2026-11-15"]; // T = 2026-11-17, wczoraj (16) niezaliczone
+    expect(graceDay(days, T, 1)).toBe("2026-11-16");
+    expect(graceDay(days, T, 3)).toBeNull();
+    expect(graceDay([...days, "2026-11-16"], T, 1)).toBeNull(); // wczoraj zaliczone – liczymy normalnie
+    expect(streakAt(days, T, 2)).toEqual({ current: 2, best: 2, studiedToday: false, graceFor: "2026-11-16" });
+    expect(streakAt(days, T, 9)).toEqual({ current: 0, best: 2, studiedToday: false, graceFor: null });
   });
 });
 
@@ -500,5 +509,42 @@ describe("tryb Nauka", () => {
     for (const k of due.slice(1)) await store.rateReview(k, 4, day);
     expect(await store.markStreakDay(day)).toBe(true);
     expect(await store.studyDays()).toEqual([T, day]);
+  });
+
+  it("seria: bufor nocny do 3:00 ratuje wczorajszy dzień", async () => {
+    const at = (d: string, h: number) => {
+      const x = parseDay(d);
+      x.setHours(h, 30);
+      return x;
+    };
+    const store = new Store(await sqlJsDriver());
+    await store.init();
+    await store.addCards(parseCsv(Array.from({ length: 12 }, (_, i) => `Q${i},A`).join("\n")).cards, [], T);
+    await store.saveSettings({ newPerDay: 3 });
+    const cards = await store.listCards();
+    for (const k of cards.slice(0, 3)) await store.rateLearn(k, 5, T, true);
+    expect(await store.markStreakDay(T)).toBe(true);
+
+    // Dzień d1: 3 powtórki, nic nie zrobione. O 1:30 w nocy (już d2) robimy je – zaliczają d1, nie d2.
+    const d1 = addDays(T, 1);
+    const d2 = addDays(T, 2);
+    for (const k of await store.dueReviews(d2)) {
+      await store.rateReview(k, 4, d2);
+      expect(await store.markStreakDay(d2, at(d2, 1))).toBe(false);
+    }
+    expect(await store.studyDays()).toEqual([T, d1]);
+
+    // Wczoraj już zaliczone: dalsza nocna nauka liczy się normalnie do d2 (ale te same powtórki nie drugi raz).
+    for (const k of (await store.listCards()).filter((c) => c.stage === "learn").slice(0, 2)) await store.rateLearn(k, 5, d2, true);
+    expect(await store.markStreakDay(d2, at(d2, 2))).toBe(false);
+    await store.rateLearn((await store.listCards()).find((c) => c.stage === "learn")!, 5, d2, true);
+    expect(await store.markStreakDay(d2, at(d2, 2))).toBe(true);
+    expect(await store.studyDays()).toEqual([T, d1, d2]);
+
+    // Po 3:00 bufor już nie działa: zaległy dzień d3 przepada, nauka liczy się do d4.
+    const d4 = addDays(T, 4);
+    for (const k of (await store.listCards()).filter((c) => c.stage === "learn").slice(0, 3)) await store.rateLearn(k, 5, d4, true);
+    expect(await store.markStreakDay(d4, at(d4, 3))).toBe(true);
+    expect(await store.studyDays()).toEqual([T, d1, d2, d4]);
   });
 });

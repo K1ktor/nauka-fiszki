@@ -35,7 +35,7 @@ Desktopowa aplikacja do samodzielnej nauki z fiszkami. Dane są na Twoim kompute
   seria dni z rzędu z rekordem i małą szachownicą aktywności z ostatnich 4 tygodni, panel **Postęp**
   (opanowane / w nauce / nowe, przyrost opanowanych w tym tygodniu, średnia ocen z 7 dni) i prognoza na 7 dni.
   Przy wielu tagach widać 6 z największą liczbą fiszek na dziś, resztę po rozwinięciu z wyszukiwarką.
-- **Streak** – seria dni z rzędu z co najmniej jedną powtórką, rekord, ostrzeżenie gdy dziś jeszcze nie było nauki.
+- **Streak** – seria dni z rzędu z co najmniej jedną powtórką, rekord, ostrzeżenie gdy dziś jeszcze nie było nauki. **Bufor nocny:** do 3:00 nauka zalicza jeszcze wczorajszy dzień, jeśli nie był zaliczony (gdy był – liczy się już do dziś).
 - **Tagi/kategorie** – filtrowanie nauki i listy fiszek po tagach, edycja tagów na fiszce.
 - Wyszukiwarka, dodawanie/edycja/usuwanie fiszek.
 - **Zaznaczanie wielu fiszek** – „Zaznacz wszystkie” (w obrębie bieżącego filtra), usuwanie i **usypianie** zaznaczonych.

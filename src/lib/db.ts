@@ -1,6 +1,7 @@
 import { addDays, DayString, diffDays, toDay } from "./dates";
 import { ParsedCard, normalizeTag } from "./csv";
 import type { ReviewRow } from "./progress";
+import { graceDay } from "./streak";
 import { clampRetention, DEFAULT_RETENTION, replay, SchedulingState, Stars, initialState, review } from "./scheduler";
 import { clampPoolSize, DEFAULT_POOL_SIZE, backToLearn as sendsBackToLearn, dayCompleted, GRADUATION_INTERVAL, learnStep, shuffle, Stage, streakNewTarget } from "./learn";
 import { CardMerge, LocalMeta, MetaMerge, mergeCard, newUid, questionKey, sameCardState, SYNCED_SETTINGS, SyncCard, SyncReview, tombstone } from "./sync";
@@ -352,26 +353,92 @@ export class Store {
 
   /**
    * Zapisuje dzisiejszy dzień w serii, jeśli spełniony warunek: wszystkie powtórki na dziś zrobione
-   * albo nauczone min(10, limit) nowych fiszek. Zaliczonego dnia nie cofamy. Zwraca, czy dzień jest zaliczony.
+   * albo nauczone min(10, limit) nowych fiszek. Zaliczonego dnia nie cofamy. Zwraca, czy dzisiejszy dzień jest zaliczony.
+   *
+   * Bufor nocny: przed 3:00, gdy wczoraj nie jest zaliczone, nauka liczy się jeszcze do wczoraj
+   * (wczorajsze powtórki i nauka z wczoraj oraz z tej nocy). Gdy wczoraj jest już zaliczone, liczy się normalnie
+   * do dziś. Nocna praca, która uratowała wczoraj, nie liczy się drugi raz do dziś.
    */
-  async markStreakDay(today: DayString): Promise<boolean> {
-    const done = await this.db.select<{ day: string }>(`SELECT day FROM streak_days WHERE day = $1`, [today]);
-    if (done.length > 0) return true;
-    const [{ newPerDay }, reviewsDone, learned, [left]] = await Promise.all([
-      this.getSettings(),
-      this.reviewsDoneToday(today),
-      this.learnedToday(today),
-      this.db.select<{ n: number }>(
-        `SELECT COUNT(*) AS n FROM cards WHERE stage = 'review' AND suspended = 0 AND due_date <= $1`,
-        [today],
-      ),
+  async markStreakDay(today: DayString, now: Date = new Date()): Promise<boolean> {
+    const yesterday = addDays(today, -1);
+    const marked = (await this.db.select<{ day: string }>(
+      `SELECT day FROM streak_days WHERE day IN ($1, $2)`,
+      [yesterday, today],
+    )).map((r) => r.day);
+    if (marked.includes(today)) return true;
+    const { newPerDay } = await this.getSettings();
+    const target = streakNewTarget(newPerDay);
+
+    // Bufor działa tylko, gdy `today` to faktyczna data (sesja zaczęta przed północą liczy się do swojego dnia).
+    const grace = toDay(now) === today ? graceDay(marked, today, now.getHours()) : null;
+    if (grace) {
+      const [reviewsDone, learned, reviewsLeft] = await Promise.all([
+        this.countReviews([grace, today]),
+        this.countLearned([grace, today]),
+        this.dueLeft(grace),
+      ]);
+      if (dayCompleted({ reviewsDone, reviewsLeft, learned, target })) {
+        await this.db.execute(`INSERT OR IGNORE INTO streak_days (day) VALUES ($1)`, [grace]);
+        this.changed();
+        // Zapamiętujemy, ile dzisiejszej (nocnej) pracy poszło na wczoraj, by nie liczyć jej drugi raz.
+        const [r, l] = await Promise.all([this.countReviews([today]), this.countLearned([today])]);
+        await this.db.execute(
+          `INSERT INTO settings (key, value) VALUES ('streak_grace', $1) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+          [JSON.stringify({ day: today, reviews: r, learned: l })],
+        );
+      }
+      return false;
+    }
+
+    const [reviewsDone, learned, reviewsLeft, used] = await Promise.all([
+      this.countReviews([today]),
+      this.countLearned([today]),
+      this.dueLeft(today),
+      this.graceUsed(today),
     ]);
-    const ok = dayCompleted({ reviewsDone, reviewsLeft: Number(left?.n ?? 0), learned, target: streakNewTarget(newPerDay) });
+    const ok = dayCompleted({ reviewsDone: reviewsDone - used.reviews, reviewsLeft, learned: learned - used.learned, target });
     if (ok) {
       await this.db.execute(`INSERT OR IGNORE INTO streak_days (day) VALUES ($1)`, [today]);
       this.changed();
     }
     return ok;
+  }
+
+  /** Ile pracy z danego dnia zużył bufor nocny na uratowanie poprzedniego dnia. */
+  private async graceUsed(today: DayString): Promise<{ reviews: number; learned: number }> {
+    const [row] = await this.db.select<{ value: string }>(`SELECT value FROM settings WHERE key = 'streak_grace'`);
+    try {
+      const g = row ? JSON.parse(row.value) : null;
+      if (g?.day === today) return { reviews: Number(g.reviews) || 0, learned: Number(g.learned) || 0 };
+    } catch {
+      // uszkodzony wpis – ignorujemy
+    }
+    return { reviews: 0, learned: 0 };
+  }
+
+  private async countReviews(days: DayString[]): Promise<number> {
+    const [r] = await this.db.select<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM reviews WHERE mode = 'review' AND review_day IN (${days.map((_, i) => `$${i + 1}`).join(", ")})`,
+      days,
+    );
+    return Number(r?.n ?? 0);
+  }
+
+  private async countLearned(days: DayString[]): Promise<number> {
+    const [r] = await this.db.select<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM cards WHERE learned_day IN (${days.map((_, i) => `$${i + 1}`).join(", ")})`,
+      days,
+    );
+    return Number(r?.n ?? 0);
+  }
+
+  /** Ile powtórek zaplanowanych najpóźniej na dany dzień wciąż czeka. */
+  private async dueLeft(day: DayString): Promise<number> {
+    const [r] = await this.db.select<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM cards WHERE stage = 'review' AND suspended = 0 AND due_date <= $1`,
+      [day],
+    );
+    return Number(r?.n ?? 0);
   }
 
   async listCards(): Promise<Card[]> {
