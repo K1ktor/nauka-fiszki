@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Card, learnCards, reviewQueue, Store, TagInfo } from "../lib/db";
 import { streakNewTarget } from "../lib/learn";
 import { addDays, parseDay, toDay } from "../lib/dates";
-import { computeStreak, StreakInfo } from "../lib/streak";
+import { GRACE_HOUR, streakAt, StreakInfo } from "../lib/streak";
 import EasterEgg from "./EasterEgg";
 import { useCountUp } from "../lib/juice";
 
@@ -22,7 +22,7 @@ interface Props {
 interface Data {
   cards: Card[];
   tags: TagInfo[];
-  streak: StreakInfo;
+  streak: StreakInfo & { graceFor: string | null };
   perDay: Record<string, number>;
   forecast: Record<string, number>;
   avgWeek: { avg: number | null; count: number };
@@ -77,7 +77,7 @@ export default function Dashboard({ store, version, onStart, onLearn, onImport, 
       setData({
         cards,
         tags,
-        streak: computeStreak(days, today),
+        streak: streakAt(days, today, new Date().getHours()),
         perDay,
         forecast,
         avgWeek,
@@ -211,6 +211,8 @@ export default function Dashboard({ store, version, onStart, onLearn, onImport, 
                 <div className="streak-note muted">
                   {streak.studiedToday
                     ? "Dzisiejszy dzień zaliczony ✓"
+                    : streak.graceFor && streak.current > 0
+                      ? <span className="warn">Wczorajszy dzień możesz jeszcze zaliczyć do {GRACE_HOUR}:00 – dokończ zaległe powtórki albo naucz się {newTarget} nowych!</span>
                     : streak.current > 0
                       ? <span className="warn">Zrób powtórki albo naucz się {newTarget} nowych, aby nie stracić serii!</span>
                       : `Zrób wszystkie powtórki albo naucz się ${newTarget} nowych, by zacząć serię.`}
