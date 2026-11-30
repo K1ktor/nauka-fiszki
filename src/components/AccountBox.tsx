@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Account, cancelSignIn, signInWithGoogle, signOutGoogle, SignInCancelled } from "../lib/auth";
 import { GoogleLogo } from "./Onboarding";
+import type { SyncStatus } from "../lib/useCloudSync";
 
 /** Stan logowania wspólny dla paska bocznego i ekranu powitalnego. */
 export function useGoogleSignIn(onSignedIn?: (a: Account) => void) {
@@ -32,10 +33,35 @@ export function Avatar({ account }: { account: Account }) {
 
 interface Props {
   account: Account | null;
+  sync?: SyncStatus;
+  onSyncNow?: () => void;
+}
+
+const hhmm = (d: Date) => d.toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" });
+
+/** Stan kopii w chmurze pod nazwą konta. */
+function SyncLine({ sync, onSyncNow }: { sync: SyncStatus; onSyncNow?: () => void }) {
+  if (sync.state === "off") return null;
+  if (sync.state === "syncing") {
+    return <span className="small muted sync-line" role="status"><span className="sync-icon spin" aria-hidden="true">⟳</span> Synchronizuję…</span>;
+  }
+  if (sync.state === "error") {
+    return (
+      <span className="small sync-line sync-error" role="alert" title={sync.last ? `Ostatnia udana: ${hhmm(sync.last)}` : undefined}>
+        ⚠ {sync.message}{" "}
+        <button className="link small" onClick={onSyncNow}>Ponów</button>
+      </span>
+    );
+  }
+  return (
+    <button className="link small muted sync-line" onClick={onSyncNow} title="Synchronizuj teraz">
+      <span aria-hidden="true">☁</span> Zsynchronizowano {hhmm(sync.last)}
+    </button>
+  );
 }
 
 /** Ramka konta w pasku bocznym: „Zaloguj się” albo zalogowany użytkownik z „Wyloguj”. */
-export default function AccountBox({ account }: Props) {
+export default function AccountBox({ account, sync, onSyncNow }: Props) {
   const { pending, error, start, cancel } = useGoogleSignIn();
   const [confirmOut, setConfirmOut] = useState(false);
 
@@ -49,9 +75,10 @@ export default function AccountBox({ account }: Props) {
             {account.email && account.email !== account.name && <span className="small muted" title={account.email}>{account.email}</span>}
           </div>
         </div>
+        {sync && <SyncLine sync={sync} onSyncNow={onSyncNow} />}
         {confirmOut ? (
           <div className="account-confirm">
-            <span className="small muted">Wylogować? Fiszki zostają na tym komputerze.</span>
+            <span className="small muted">Wylogować? Fiszki zostają na tym komputerze i w chmurze.</span>
             <div className="account-actions">
               <button onClick={() => setConfirmOut(false)}>Nie</button>
               <button className="primary" onClick={() => { setConfirmOut(false); signOutGoogle(); }}>Wyloguj</button>
@@ -76,7 +103,7 @@ export default function AccountBox({ account }: Props) {
           <button className="login-btn" onClick={start}>
             <GoogleLogo /> Zaloguj się
           </button>
-          {error ? <span className="small login-error" role="alert">{error}</span> : <span className="small muted">Kopia fiszek w chmurze · wkrótce</span>}
+          {error ? <span className="small login-error" role="alert">{error}</span> : <span className="small muted">Kopia fiszek w chmurze i na innych urządzeniach</span>}
         </>
       )}
     </div>
