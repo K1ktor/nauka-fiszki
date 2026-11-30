@@ -1,6 +1,6 @@
 [package]
 name = "fiszki"
-version = "0.9.9"
+version = "0.10.0"
 description = "Lokalna aplikacja do nauki z fiszkami i powtórkami"
 edition = "2021"
 
@@ -17,6 +17,12 @@ tauri-plugin-sql = { version = "2", features = ["sqlite"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri-plugin-dialog = "2"
+# Logowanie Google (OAuth z PKCE w przeglądarce systemowej): wymiana kodu na token.
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+url = "2"
+sha2 = "0.10"
+base64 = "0.22"
+getrandom = "0.3"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2"

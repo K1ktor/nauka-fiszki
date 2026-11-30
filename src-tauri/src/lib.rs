@@ -1,3 +1,5 @@
+mod auth;
+
 /// Zapisuje plik tekstowy (eksport fiszek) pod ścieżką wybraną przez użytkownika w oknie „Zapisz jako”.
 #[tauri::command]
 fn save_text_file(path: String, contents: String) -> Result<(), String> {
@@ -13,12 +15,18 @@ fn open_url(url: String) -> Result<(), String> {
     if !EXTERNAL_URLS.contains(&url.as_str()) {
         return Err("Niedozwolony adres".into());
     }
+    open_in_browser(&url)
+}
+
+/// Otwiera adres w domyślnej przeglądarce systemu (także stronę logowania Google).
+pub(crate) fn open_in_browser(url: &str) -> Result<(), String> {
+    // rundll32 + FileProtocolHandler przekazuje adres bez interpretacji znaków takich jak „&” w długich adresach logowania.
     #[cfg(target_os = "windows")]
-    let result = std::process::Command::new("explorer").arg(&url).spawn();
+    let result = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();
     #[cfg(target_os = "macos")]
-    let result = std::process::Command::new("open").arg(&url).spawn();
+    let result = std::process::Command::new("open").arg(url).spawn();
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-    let result = std::process::Command::new("xdg-open").arg(&url).spawn();
+    let result = std::process::Command::new("xdg-open").arg(url).spawn();
     result.map(|_| ()).map_err(|e| format!("Nie udało się otworzyć przeglądarki: {e}"))
 }
 
@@ -29,7 +37,7 @@ pub fn run() {
         .plugin(tauri_plugin_sql::Builder::default().build())
         // Okno „Zapisz jako” przy eksporcie fiszek.
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![save_text_file, open_url]);
+        .invoke_handler(tauri::generate_handler![save_text_file, open_url, auth::google_sign_in, auth::google_sign_in_cancel]);
 
     // Automatyczne aktualizacje z GitHub Releases (tylko desktop).
     #[cfg(desktop)]

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { DEFAULT_SETTINGS, Store } from "../lib/db";
 import { MAX_RETENTION, MIN_RETENTION } from "../lib/scheduler";
 import { Theme } from "../lib/theme";
+import { Account } from "../lib/auth";
+import { Avatar, useGoogleSignIn } from "./AccountBox";
 
 export type FirstStep = "creator" | "csv" | null;
 
@@ -9,6 +11,8 @@ interface Props {
   store: Store;
   /** Koniec powitania; `first` – co użytkownik wybrał na drugim slajdzie (null = pominął). */
   onDone: (first: FirstStep) => void;
+  /** Zalogowane konto Google (null = brak). */
+  account: Account | null;
   theme: Theme;
   onTheme: (t: Theme) => void;
 }
@@ -55,7 +59,7 @@ export function GoogleLogo() {
   );
 }
 
-export default function Onboarding({ store, onDone, theme, onTheme }: Props) {
+export default function Onboarding({ store, account, onDone, theme, onTheme }: Props) {
   const [step, setStep] = useState(0);
   // Kierunek animacji: dalej = wjazd z prawej, wstecz = z lewej.
   const [dir, setDir] = useState<"next" | "back">("next");
@@ -66,12 +70,14 @@ export default function Onboarding({ store, onDone, theme, onTheme }: Props) {
   const [first, setFirst] = useState<FirstStep>(null);
   const [newPerDay, setNewPerDay] = useState(NEW_DEFAULT);
   const [retention, setRetention] = useState(Math.round(DEFAULT_SETTINGS.retention * 100));
+  // Po zalogowaniu przechodzimy od razu do wyboru motywu.
+  const login = useGoogleSignIn(() => go(1));
 
   const finish = async (saveSettings: boolean, choice: FirstStep = first) => {
     if (saveSettings) {
       await store.saveSettings({ newPerDay: newPerDay >= NEW_MAX ? null : newPerDay, retention: retention / 100 });
     }
-    await store.finishOnboarding("local");
+    await store.finishOnboarding(account ? "google" : "local");
     onDone(choice);
   };
 
@@ -97,13 +103,29 @@ export default function Onboarding({ store, onDone, theme, onTheme }: Props) {
             <h1>Witaj w Fiszkach</h1>
             <p className="muted">Ucz się z fiszek, oceniaj się gwiazdkami, a algorytm powtórek zaplanuje resztę.</p>
             <div className="onb-options">
-              <button className="onb-option recommended" disabled title="Logowanie przez Google będzie dostępne wkrótce">
-                <span className="onb-badge onb-option-badge">Zalecane</span>
-                <span className="onb-option-icon"><GoogleLogo /></span>
-                <b>Zaloguj przez Google</b>
-                <span className="muted small">Fiszki w chmurze, dostępne na każdym urządzeniu.</span>
-                <span className="onb-soon">wkrótce</span>
-              </button>
+              {account ? (
+                <button className="onb-option recommended selected" onClick={() => go(1)}>
+                  <span className="onb-badge onb-option-badge">Zalogowano</span>
+                  <span className="onb-option-icon"><Avatar account={account} /></span>
+                  <b>{account.name}</b>
+                  <span className="muted small">{account.email || "Konto Google"} · kliknij, aby przejść dalej.</span>
+                </button>
+              ) : login.pending ? (
+                <div className="onb-option recommended onb-login-wait" role="status">
+                  <span className="onb-option-icon"><GoogleLogo /></span>
+                  <b>Dokończ logowanie w przeglądarce…</b>
+                  <span className="muted small">Otworzyliśmy stronę Google w Twojej przeglądarce. Po zalogowaniu wróć tutaj.</span>
+                  <button onClick={login.cancel}>Anuluj</button>
+                </div>
+              ) : (
+                <button className="onb-option recommended" onClick={login.start}>
+                  <span className="onb-badge onb-option-badge">Zalecane</span>
+                  <span className="onb-option-icon"><GoogleLogo /></span>
+                  <b>Zaloguj przez Google</b>
+                  <span className="muted small">Konto Google. Kopia fiszek w chmurze pojawi się wkrótce.</span>
+                  {login.error && <span className="small login-error" role="alert">{login.error}</span>}
+                </button>
+              )}
               <button className="onb-option" onClick={() => go(1)}>
                 <span className="onb-option-icon">💻</span>
                 <b>Kontynuuj lokalnie</b>
@@ -111,8 +133,8 @@ export default function Onboarding({ store, onDone, theme, onTheme }: Props) {
               </button>
             </div>
             <p className="muted small onb-note">
-              Logowanie zapisuje fiszki w chmurze, więc nie przepadną i będą dostępne na innych urządzeniach. Jeśli Ci na tym
-              nie zależy, kontynuuj lokalnie – fiszki zostaną tylko na tym komputerze.
+              Z kontem Google fiszki będą wkrótce zapisywane w chmurze, więc nie przepadną i będą dostępne na innych urządzeniach.
+              Jeśli Ci na tym nie zależy, kontynuuj lokalnie – fiszki zostaną tylko na tym komputerze. Zalogować się możesz też później.
             </p>
           </div>
         )}

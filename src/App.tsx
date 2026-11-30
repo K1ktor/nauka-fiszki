@@ -13,7 +13,9 @@ import Learn from "./components/Learn";
 import PracticeSetup from "./components/PracticeSetup";
 import Practice from "./components/Practice";
 import Updater from "./components/Updater";
-import Onboarding, { GoogleLogo } from "./components/Onboarding";
+import Onboarding from "./components/Onboarding";
+import AccountBox from "./components/AccountBox";
+import { Account, watchAccount } from "./lib/auth";
 import { applyTheme, loadTheme, Theme } from "./lib/theme";
 import { setSoundsEnabled, sfx, soundsEnabled } from "./lib/sounds";
 
@@ -39,7 +41,8 @@ function navOf(v: View): View {
 export default function App() {
   const [store, setStore] = useState<Store | null>(null);
   const [onboarding, setOnboarding] = useState(false);
-  const [account, setAccount] = useState<"local" | "google">("local");
+  // Zalogowane konto Google (undefined = Firebase jeszcze sprawdza zapisaną sesję).
+  const [account, setAccount] = useState<Account | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View>("dashboard");
   const [addMode, setAddMode] = useState<"creator" | "csv">("csv");
@@ -63,6 +66,8 @@ export default function App() {
   const bump = useCallback(() => setVersion((v) => v + 1), []);
   const backToImport = useCallback(() => setAddMode("csv"), []);
 
+  useEffect(() => watchAccount(setAccount), []);
+
   useEffect(() => {
     if (isTauri()) import("@tauri-apps/api/app").then((m) => m.getVersion()).then(setAppVersion).catch(() => {});
   }, []);
@@ -74,7 +79,6 @@ export default function App() {
         const s = new Store(driver);
         await s.init();
         setOnboarding(await s.needsOnboarding());
-        setAccount(await s.getAccount());
         setStore(s);
       } catch (e) {
         setError(String(e));
@@ -89,6 +93,7 @@ export default function App() {
     return (
       <Onboarding
         store={store}
+        account={account ?? null}
         theme={theme}
         onTheme={changeTheme}
         onDone={(first) => {
@@ -121,14 +126,7 @@ export default function App() {
             </button>
           ))}
         </nav>
-        {account !== "google" && (
-          <div className="login-box">
-            <button className="login-btn" disabled title="Logowanie przez Google będzie dostępne wkrótce">
-              <GoogleLogo /> Zaloguj się
-            </button>
-            <span className="small muted">Kopia fiszek w chmurze · wkrótce</span>
-          </div>
-        )}
+        {account !== undefined && <AccountBox account={account} />}
         <div className="theme-switch" role="radiogroup" aria-label="Motyw">
           {THEMES.map((t) => (
             <button key={t.id} className={theme === t.id ? "on" : ""} title={t.label} aria-label={t.label} aria-checked={theme === t.id} role="radio" onClick={() => changeTheme(t.id)}>

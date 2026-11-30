@@ -1,0 +1,252 @@
+//! Logowanie przez Google w przeglądarce systemowej.
+//!
+//! Okienko Google nie działa w oknie aplikacji (webview), więc logowanie odbywa się tak, jak w innych
+//! programach desktopowych (OAuth 2.0 dla aplikacji natywnych, RFC 8252):
+//! 1. aplikacja uruchamia na chwilę mały serwer na 127.0.0.1 (losowy port),
+//! 2. otwiera stronę logowania Google w domyślnej przeglądarce (z PKCE i losowym `state`),
+//! 3. Google przekierowuje przeglądarkę z powrotem na 127.0.0.1 z jednorazowym kodem,
+//! 4. kod jest wymieniany na `id_token`, który front przekazuje do Firebase (signInWithCredential).
+
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use sha2::{Digest, Sha256};
+use std::io::{ErrorKind, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+/// Klient OAuth typu „Aplikacja komputerowa” z projektu Google Cloud fiszki-baac1.
+const CLIENT_ID: &str = "523469827085-7lrb1d4vlm74a20utsh9i3vpeagmk49q.apps.googleusercontent.com";
+
+/// „Tajny klucz” klienta desktopowego. Google wymaga go przy wymianie kodu, ale w aplikacjach
+/// desktopowych nie jest on prawdziwą tajemnicą (bezpieczeństwo zapewnia PKCE). Mimo to nie trzymamy go
+/// w publicznym repozytorium: jest wstawiany przy budowaniu ze zmiennej środowiskowej
+/// (sekret repozytorium GOOGLE_CLIENT_SECRET w GitHub Actions).
+const CLIENT_SECRET: Option<&str> = option_env!("GOOGLE_CLIENT_SECRET");
+
+const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
+const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
+
+/// Ile czekamy, aż użytkownik dokończy logowanie w przeglądarce.
+const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
+
+/// Ustawiane przez przycisk „Anuluj”, przerywa oczekiwanie na przeglądarkę.
+static CANCELLED: AtomicBool = AtomicBool::new(false);
+/// Czy trwa logowanie (drugie kliknięcie nie uruchamia kolejnego serwera).
+static RUNNING: AtomicBool = AtomicBool::new(false);
+
+fn random_token(bytes: usize) -> Result<String, String> {
+    let mut buf = vec![0u8; bytes];
+    getrandom::fill(&mut buf).map_err(|e| format!("Brak losowości systemu: {e}"))?;
+    Ok(URL_SAFE_NO_PAD.encode(buf))
+}
+
+fn pkce_challenge(verifier: &str) -> String {
+    URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
+}
+
+fn auth_url(redirect_uri: &str, state: &str, challenge: &str) -> String {
+    let query = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("client_id", CLIENT_ID)
+        .append_pair("redirect_uri", redirect_uri)
+        .append_pair("response_type", "code")
+        .append_pair("scope", "openid email profile")
+        .append_pair("code_challenge", challenge)
+        .append_pair("code_challenge_method", "S256")
+        .append_pair("state", state)
+        .append_pair("prompt", "select_account")
+        .finish();
+    format!("{AUTH_URL}?{query}")
+}
+
+/// Wynik przekierowania z Google: kod albo błąd (np. użytkownik kliknął „Anuluj”).
+#[derive(Debug, PartialEq)]
+enum Callback {
+    Code(String),
+    Denied(String),
+    /// Inne żądanie (np. /favicon.ico) albo zły `state` – ignorujemy i czekamy dalej.
+    Other,
+}
+
+/// Rozbiera pierwszą linię żądania HTTP, np. `GET /?state=..&code=.. HTTP/1.1`.
+fn parse_callback(request_line: &str, expected_state: &str) -> Callback {
+    let mut parts = request_line.split_whitespace();
+    if parts.next() != Some("GET") {
+        return Callback::Other;
+    }
+    let Some(target) = parts.next() else { return Callback::Other };
+    let Some((path, query)) = target.split_once('?') else { return Callback::Other };
+    if path != "/" {
+        return Callback::Other;
+    }
+    let (mut code, mut error, mut state) = (None, None, None);
+    for (k, v) in url::form_urlencoded::parse(query.as_bytes()) {
+        match k.as_ref() {
+            "code" => code = Some(v.into_owned()),
+            "error" => error = Some(v.into_owned()),
+            "state" => state = Some(v.into_owned()),
+            _ => {}
+        }
+    }
+    if state.as_deref() != Some(expected_state) {
+        return Callback::Other;
+    }
+    match (code, error) {
+        (Some(c), _) => Callback::Code(c),
+        (None, Some(e)) => Callback::Denied(e),
+        _ => Callback::Other,
+    }
+}
+
+fn respond(stream: &mut TcpStream, ok: bool) {
+    let (title, text) = if ok {
+        ("Zalogowano", "Zalogowano w Fiszkach. Możesz zamknąć tę kartę i wrócić do aplikacji.")
+    } else {
+        ("Nie zalogowano", "Logowanie zostało przerwane. Możesz zamknąć tę kartę i wrócić do aplikacji.")
+    };
+    let body = format!(
+        "<!doctype html><html lang=\"pl\"><head><meta charset=\"utf-8\"><title>{title} – Fiszki</title>\
+         <style>body{{font-family:system-ui,sans-serif;background:#14161c;color:#e8e9ee;display:grid;place-items:center;height:100vh;margin:0}}\
+         div{{text-align:center;max-width:420px;padding:24px}}b{{color:#8ab4ff;font-size:40px}}</style></head>\
+         <body><div><b>◆</b><h2>{title}</h2><p>{text}</p></div></body></html>"
+    );
+    let resp = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    let _ = stream.write_all(resp.as_bytes());
+    let _ = stream.flush();
+}
+
+/// Czeka na przekierowanie z przeglądarki i zwraca kod autoryzacji.
+fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String, String> {
+    listener.set_nonblocking(true).map_err(|e| e.to_string())?;
+    let started = Instant::now();
+    loop {
+        if CANCELLED.load(Ordering::SeqCst) {
+            return Err("cancelled".into());
+        }
+        if started.elapsed() > LOGIN_TIMEOUT {
+            return Err("Minął czas na zalogowanie. Spróbuj ponownie.".into());
+        }
+        match listener.accept() {
+            Ok((mut stream, _)) => {
+                let _ = stream.set_nonblocking(false);
+                let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+                let mut buf = [0u8; 8192];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let request = String::from_utf8_lossy(&buf[..n]);
+                let first_line = request.lines().next().unwrap_or("");
+                match parse_callback(first_line, state) {
+                    Callback::Code(code) => {
+                        respond(&mut stream, true);
+                        return Ok(code);
+                    }
+                    Callback::Denied(e) => {
+                        respond(&mut stream, false);
+                        return Err(if e == "access_denied" { "cancelled".into() } else { format!("Google odrzucił logowanie: {e}") });
+                    }
+                    Callback::Other => {
+                        let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    }
+                }
+            }
+            Err(e) if e.kind() == ErrorKind::WouldBlock => std::thread::sleep(Duration::from_millis(100)),
+            Err(e) => return Err(format!("Błąd lokalnego serwera logowania: {e}")),
+        }
+    }
+}
+
+async fn exchange_code(code: &str, verifier: &str, redirect_uri: &str, secret: &str) -> Result<String, String> {
+    let body = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("client_id", CLIENT_ID)
+        .append_pair("client_secret", secret)
+        .append_pair("code", code)
+        .append_pair("code_verifier", verifier)
+        .append_pair("grant_type", "authorization_code")
+        .append_pair("redirect_uri", redirect_uri)
+        .finish();
+    let resp = reqwest::Client::new()
+        .post(TOKEN_URL)
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .body(body)
+        .send()
+        .await
+        .map_err(|e| format!("Brak połączenia z Google: {e}"))?;
+    let status = resp.status();
+    let text = resp.text().await.map_err(|e| e.to_string())?;
+    let json: serde_json::Value = serde_json::from_str(&text).map_err(|_| format!("Nieoczekiwana odpowiedź Google ({status})"))?;
+    if let Some(id_token) = json.get("id_token").and_then(|v| v.as_str()) {
+        return Ok(id_token.to_string());
+    }
+    let err = json.get("error_description").or_else(|| json.get("error")).and_then(|v| v.as_str()).unwrap_or("nieznany błąd");
+    Err(format!("Google nie wydał tokenu: {err}"))
+}
+
+struct RunningGuard;
+impl Drop for RunningGuard {
+    fn drop(&mut self) {
+        RUNNING.store(false, Ordering::SeqCst);
+    }
+}
+
+/// Pełne logowanie: otwiera przeglądarkę i zwraca `id_token` Google (albo błąd „cancelled”).
+#[tauri::command]
+pub async fn google_sign_in() -> Result<String, String> {
+    let Some(secret) = CLIENT_SECRET.filter(|s| !s.is_empty()) else {
+        return Err("Ta wersja aplikacji została zbudowana bez klucza logowania Google (GOOGLE_CLIENT_SECRET).".into());
+    };
+    if RUNNING.swap(true, Ordering::SeqCst) {
+        return Err("Logowanie już trwa – dokończ je w przeglądarce.".into());
+    }
+    let _guard = RunningGuard;
+    CANCELLED.store(false, Ordering::SeqCst);
+
+    let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("Nie udało się uruchomić logowania: {e}"))?;
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    let redirect_uri = format!("http://127.0.0.1:{port}");
+    let verifier = random_token(48)?;
+    let state = random_token(24)?;
+    crate::open_in_browser(&auth_url(&redirect_uri, &state, &pkce_challenge(&verifier)))?;
+
+    let wait_state = state.clone();
+    let code = tauri::async_runtime::spawn_blocking(move || wait_for_code(&listener, &wait_state))
+        .await
+        .map_err(|e| e.to_string())??;
+    exchange_code(&code, &verifier, &redirect_uri, secret).await
+}
+
+/// Przerywa trwające logowanie (przycisk „Anuluj”).
+#[tauri::command]
+pub fn google_sign_in_cancel() {
+    CANCELLED.store(true, Ordering::SeqCst);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pkce_matches_rfc7636_example() {
+        assert_eq!(
+            pkce_challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
+            "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+        );
+    }
+
+    #[test]
+    fn parses_callback() {
+        assert_eq!(parse_callback("GET /?state=abc&code=4%2F0X&scope=email HTTP/1.1", "abc"), Callback::Code("4/0X".into()));
+        assert_eq!(parse_callback("GET /?error=access_denied&state=abc HTTP/1.1", "abc"), Callback::Denied("access_denied".into()));
+        assert_eq!(parse_callback("GET /?state=zly&code=1 HTTP/1.1", "abc"), Callback::Other);
+        assert_eq!(parse_callback("GET /favicon.ico HTTP/1.1", "abc"), Callback::Other);
+    }
+
+    #[test]
+    fn auth_url_has_pkce_and_loopback() {
+        let u = auth_url("http://127.0.0.1:5555", "st", "ch");
+        assert!(u.starts_with(AUTH_URL));
+        assert!(u.contains("redirect_uri=http%3A%2F%2F127.0.0.1%3A5555"));
+        assert!(u.contains("code_challenge_method=S256"));
+        assert!(u.contains("scope=openid+email+profile"));
+    }
+}

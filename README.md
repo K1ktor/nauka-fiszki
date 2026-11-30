@@ -4,9 +4,12 @@ Desktopowa aplikacja do samodzielnej nauki z fiszkami. Wszystkie dane zostają n
 
 ## Funkcje
 
-- **Ekran powitalny przy pierwszym uruchomieniu** (tylko na pustej bazie): wybór konta (logowanie Google – wkrótce,
+- **Ekran powitalny przy pierwszym uruchomieniu** (tylko na pustej bazie): wybór konta (logowanie Google
   albo lokalnie), motyw (ciemny – domyślny, jasny, systemowy), pierwsze fiszki (import CSV lub kreator) i tempo nauki
   (nowe fiszki dziennie, docelowa skuteczność).
+- **Logowanie przez Google** (opcjonalne, aplikacja działa też bez konta) – na ekranie powitalnym albo przyciskiem
+  „Zaloguj się” w pasku bocznym. Strona logowania otwiera się w przeglądarce systemowej, po zalogowaniu w pasku
+  widać nazwę, e-mail i zdjęcie konta oraz „Wyloguj się”. Sesja przetrwa restart. Kopia fiszek w chmurze – wkrótce.
 - **Kreator fiszek** (zakładka Dodaj fiszki → przycisk „Dodaj ręcznie”, `Esc` wraca do importu) – dodawanie po jednej: pytanie i odpowiedź obok siebie, `Tab` przechodzi
   do odpowiedzi, `Ctrl+Enter` zapisuje i czyści pola pod kolejną fiszkę. Tagi zostają między fiszkami, ostrzeżenie o
   duplikacie od razu przy wpisywaniu, opcja „dodaj też odwrotną” (np. przy słówkach) i lista ostatnio dodanych z
@@ -130,6 +133,19 @@ aplikacja sama pobiera nową wersję, instaluje ją i uruchamia się ponownie. B
 Paczki są podpisane kluczem: aplikacja ma w `tauri.conf.json` klucz publiczny, a klucz prywatny jest
 tylko w sekrecie repozytorium `TAURI_SIGNING_PRIVATE_KEY`. **Nie zgub klucza prywatnego** – bez niego
 zainstalowane aplikacje nie przyjmą kolejnych aktualizacji.
+
+## Logowanie Google
+
+Konto obsługuje Firebase Authentication (projekt `fiszki-baac1`). Okienko Google nie działa w oknie aplikacji,
+więc logowanie działa jak w innych programach desktopowych (OAuth 2.0 z PKCE, RFC 8252): aplikacja uruchamia na
+chwilę serwer na `127.0.0.1` z losowym portem, otwiera stronę Google w przeglądarce, odbiera kod, wymienia go na
+`id_token` (`src-tauri/src/auth.rs`) i loguje się nim do Firebase (`src/lib/auth.ts`). Firebase trzyma sesję
+w IndexedDB i sam odświeża tokeny.
+
+Klient OAuth to „Aplikacja komputerowa” w Google Cloud. Jego „tajny klucz” nie jest w repozytorium: wkompilowuje
+się go przy budowaniu ze zmiennej `GOOGLE_CLIENT_SECRET` (w GitHub Actions – sekret repozytorium o tej nazwie;
+lokalnie np. `$env:GOOGLE_CLIENT_SECRET="GOCSPX-..."; npm run tauri dev`). Bez niego aplikacja działa, ale
+logowanie pokaże komunikat o braku klucza. W trybie przeglądarki (`npm run dev`) używane jest zwykłe okienko Firebase.
 
 ### Jak wydać nową wersję
 
