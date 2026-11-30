@@ -17,6 +17,7 @@ import Onboarding from "./components/Onboarding";
 import AccountBox from "./components/AccountBox";
 import { Account, watchAccount } from "./lib/auth";
 import { applyTheme, loadTheme, Theme } from "./lib/theme";
+import { useCloudSync } from "./lib/useCloudSync";
 import { setSoundsEnabled, sfx, soundsEnabled } from "./lib/sounds";
 
 const THEMES: { id: Theme; icon: string; label: string }[] = [
@@ -67,6 +68,7 @@ export default function App() {
   const backToImport = useCallback(() => setAddMode("csv"), []);
 
   useEffect(() => watchAccount(setAccount), []);
+  const sync = useCloudSync(store, account, bump);
 
   useEffect(() => {
     if (isTauri()) import("@tauri-apps/api/app").then((m) => m.getVersion()).then(setAppVersion).catch(() => {});
@@ -126,7 +128,7 @@ export default function App() {
             </button>
           ))}
         </nav>
-        {account !== undefined && <AccountBox account={account} />}
+        {account !== undefined && <AccountBox account={account} sync={sync.status} onSyncNow={sync.syncNow} />}
         <div className="theme-switch" role="radiogroup" aria-label="Motyw">
           {THEMES.map((t) => (
             <button key={t.id} className={theme === t.id ? "on" : ""} title={t.label} aria-label={t.label} aria-checked={theme === t.id} role="radio" onClick={() => changeTheme(t.id)}>

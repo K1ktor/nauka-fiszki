@@ -122,7 +122,7 @@ export default function Onboarding({ store, account, onDone, theme, onTheme }: P
                   <span className="onb-badge onb-option-badge">Zalecane</span>
                   <span className="onb-option-icon"><GoogleLogo /></span>
                   <b>Zaloguj przez Google</b>
-                  <span className="muted small">Konto Google. Kopia fiszek w chmurze pojawi się wkrótce.</span>
+                  <span className="muted small">Konto Google. Fiszki i postępy zapisują się w chmurze.</span>
                   {login.error && <span className="small login-error" role="alert">{login.error}</span>}
                 </button>
               )}
@@ -133,7 +133,7 @@ export default function Onboarding({ store, account, onDone, theme, onTheme }: P
               </button>
             </div>
             <p className="muted small onb-note">
-              Z kontem Google fiszki będą wkrótce zapisywane w chmurze, więc nie przepadną i będą dostępne na innych urządzeniach.
+              Z kontem Google fiszki i postępy zapisują się w chmurze, więc nie przepadną i będą dostępne na innych urządzeniach.
               Jeśli Ci na tym nie zależy, kontynuuj lokalnie – fiszki zostaną tylko na tym komputerze. Zalogować się możesz też później.
             </p>
           </div>

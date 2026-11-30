@@ -3,6 +3,7 @@ import { ParsedCard, normalizeTag } from "./csv";
 import type { ReviewRow } from "./progress";
 import { clampRetention, DEFAULT_RETENTION, replay, SchedulingState, Stars, initialState, review } from "./scheduler";
 import { clampPoolSize, DEFAULT_POOL_SIZE, backToLearn as sendsBackToLearn, dayCompleted, GRADUATION_INTERVAL, learnStep, shuffle, Stage, streakNewTarget } from "./learn";
+import { CardMerge, LocalMeta, MetaMerge, mergeCard, newUid, questionKey, sameCardState, SYNCED_SETTINGS, SyncCard, SyncReview, tombstone } from "./sync";
 
 /** Minimalny interfejs bazy SQL – realizowany przez Tauri (SQLite na dysku) lub sql.js (przeglądarka/testy). */
 export interface SqlDriver {
@@ -140,6 +141,11 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS streak_days (
     day TEXT PRIMARY KEY
   )`,
+  // Usunięte fiszki czekające na wysłanie do chmury (tylko gdy baza jest połączona z kontem).
+  `CREATE TABLE IF NOT EXISTS sync_deleted (
+    uid TEXT PRIMARY KEY,
+    deleted_at TEXT NOT NULL
+  )`,
 ];
 
 interface CardRow {
@@ -161,10 +167,39 @@ interface CardRow {
   stage: string | null;
   learn_streak: number | null;
   in_pool: number | null;
+  learned_day?: string | null;
+  uid?: string;
+  updated_at?: string | null;
 }
 
+const now = () => new Date().toISOString();
+
 export class Store {
+  /** Wywoływane po każdej lokalnej zmianie, którą trzeba wysłać do chmury. */
+  onLocalChange: (() => void) | null = null;
+
   constructor(private db: SqlDriver) {}
+
+  private changed(): void {
+    this.onLocalChange?.();
+  }
+
+  /** Oznacza fiszki jako zmienione lokalnie (do wysłania przy synchronizacji). */
+  private async touch(ids: number[]): Promise<void> {
+    const t = now();
+    for (const id of ids) await this.db.execute(`UPDATE cards SET updated_at = $1, dirty = 1 WHERE id = $2`, [t, id]);
+    if (ids.length > 0) this.changed();
+  }
+
+  private async putSetting(k: string, v: string | null): Promise<void> {
+    if (v === null) await this.db.execute(`DELETE FROM settings WHERE key = $1`, [k]);
+    else await this.db.execute(`INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, [k, v]);
+  }
+
+  private async getSetting(k: string): Promise<string | null> {
+    const r = await this.db.select<{ value: string }>(`SELECT value FROM settings WHERE key = $1`, [k]);
+    return r[0]?.value ?? null;
+  }
 
   async init(): Promise<void> {
     for (const stmt of SCHEMA) await this.db.execute(stmt);
@@ -182,6 +217,18 @@ export class Store {
     await this.migrateToFsrs();
     // 0.9.0: tryby Nauka / Powtórka.
     if (!cols.some((c) => c.name === "stage")) await this.migrateToStages();
+    // 0.11.0: synchronizacja z chmurą – stały identyfikator, czas zmiany i znacznik „do wysłania”.
+    if (!cols.some((c) => c.name === "uid")) {
+      await this.db.execute(`ALTER TABLE cards ADD COLUMN uid TEXT`);
+      await this.db.execute(`ALTER TABLE cards ADD COLUMN updated_at TEXT`);
+      await this.db.execute(`ALTER TABLE cards ADD COLUMN dirty INTEGER NOT NULL DEFAULT 1`);
+      await this.db.execute(`ALTER TABLE reviews ADD COLUMN uid TEXT`);
+    }
+    await this.db.execute(`UPDATE cards SET uid = lower(hex(randomblob(16))) WHERE uid IS NULL`);
+    await this.db.execute(`UPDATE cards SET updated_at = created_at WHERE updated_at IS NULL`);
+    await this.db.execute(`UPDATE reviews SET uid = lower(hex(randomblob(16))) WHERE uid IS NULL`);
+    await this.db.execute(`CREATE UNIQUE INDEX IF NOT EXISTS idx_cards_uid ON cards(uid)`);
+    await this.db.execute(`CREATE UNIQUE INDEX IF NOT EXISTS idx_reviews_uid ON reviews(uid)`);
   }
 
   /**
@@ -247,12 +294,13 @@ export class Store {
   }
 
   async saveSettings(patch: Partial<Settings>): Promise<void> {
-    const put = (k: string, v: string) =>
-      this.db.execute(`INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, [k, v]);
+    const put = (k: string, v: string) => this.putSetting(k, v);
     if (patch.retention !== undefined) await put("retention", String(clampRetention(patch.retention)));
     if (patch.newPerDay !== undefined) await put("newPerDay", patch.newPerDay === null ? "all" : String(Math.max(0, Math.floor(patch.newPerDay))));
     if (patch.typeAnswer !== undefined) await put("typeAnswer", patch.typeAnswer ? "1" : "0");
     if (patch.poolSize !== undefined) await put("poolSize", String(clampPoolSize(patch.poolSize)));
+    await put("settings_updated_at", now());
+    this.changed();
   }
 
   /** Czy pokazać ekran powitalny: tylko przy pierwszym uruchomieniu na pustej bazie. */
@@ -319,7 +367,10 @@ export class Store {
       ),
     ]);
     const ok = dayCompleted({ reviewsDone, reviewsLeft: Number(left?.n ?? 0), learned, target: streakNewTarget(newPerDay) });
-    if (ok) await this.db.execute(`INSERT OR IGNORE INTO streak_days (day) VALUES ($1)`, [today]);
+    if (ok) {
+      await this.db.execute(`INSERT OR IGNORE INTO streak_days (day) VALUES ($1)`, [today]);
+      this.changed();
+    }
     return ok;
   }
 
@@ -372,16 +423,18 @@ export class Store {
         continue;
       }
       existing.add(key);
+      const t = now();
       const res = await this.db.execute(
-        `INSERT INTO cards (question, answer, repetitions, interval, ease, due_date, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [c.question.trim(), c.answer.trim(), init.repetitions, init.interval, ease, init.dueDate, new Date().toISOString()],
+        `INSERT INTO cards (question, answer, repetitions, interval, ease, due_date, created_at, uid, updated_at, dirty)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1)`,
+        [c.question.trim(), c.answer.trim(), init.repetitions, init.interval, ease, init.dueDate, t, newUid(), t],
       );
       const id = res.lastInsertId ?? (await this.lastId());
       await this.setTags(id, [...c.tags, ...extraTags]);
       ids.push(id);
       added++;
     }
+    if (added > 0) this.changed();
     return { added, duplicates, ids };
   }
 
@@ -397,15 +450,25 @@ export class Store {
     for (const id of ids) {
       await this.db.execute(`UPDATE cards SET suspended = $1 WHERE id = $2`, [suspended ? 1 : 0, id]);
     }
+    await this.touch(ids);
   }
 
   async deleteCards(ids: number[]): Promise<void> {
+    const linked = (await this.getSetting("sync_uid")) !== null;
+    const t = now();
     for (const id of ids) {
+      if (linked) {
+        await this.db.execute(
+          `INSERT OR REPLACE INTO sync_deleted (uid, deleted_at) SELECT uid, $1 FROM cards WHERE id = $2 AND uid IS NOT NULL`,
+          [t, id],
+        );
+      }
       await this.db.execute(`DELETE FROM card_tags WHERE card_id = $1`, [id]);
       await this.db.execute(`DELETE FROM reviews WHERE card_id = $1`, [id]);
       await this.db.execute(`DELETE FROM cards WHERE id = $1`, [id]);
     }
     await this.pruneTags();
+    if (ids.length > 0 && linked) this.changed();
   }
 
   /** Średnia ocen (gwiazdek) w przedziale dni [from, to] włącznie. */
@@ -420,6 +483,7 @@ export class Store {
   async updateCard(id: number, question: string, answer: string, tags: string[]): Promise<void> {
     await this.db.execute(`UPDATE cards SET question = $1, answer = $2 WHERE id = $3`, [question.trim(), answer.trim(), id]);
     await this.setTags(id, tags);
+    await this.touch([id]);
   }
 
   async deleteCard(id: number): Promise<void> {
@@ -428,9 +492,10 @@ export class Store {
 
   private async saveRating(card: Card, stars: Stars, today: DayString, mode: Stage): Promise<void> {
     await this.db.execute(
-      `INSERT INTO reviews (card_id, stars, review_day, reviewed_at, mode) VALUES ($1, $2, $3, $4, $5)`,
-      [card.id, stars, today, new Date().toISOString(), mode],
+      `INSERT INTO reviews (card_id, stars, review_day, reviewed_at, mode, uid) VALUES ($1, $2, $3, $4, $5, $6)`,
+      [card.id, stars, today, now(), mode, newUid()],
     );
+    await this.touch([card.id]);
   }
 
   /**
@@ -538,7 +603,176 @@ export class Store {
     return out;
   }
 
-  private async setTags(cardId: number, tags: string[]): Promise<void> {
+  // ───────────── Synchronizacja z chmurą ─────────────
+
+  /** Konto, z którym połączona jest ta baza, i znacznik czasu ostatnio pobranych zmian (ms czasu serwera). */
+  async syncState(): Promise<{ uid: string | null; cursor: number | null }> {
+    const [uid, cursor] = await Promise.all([this.getSetting("sync_uid"), this.getSetting("sync_cursor")]);
+    return { uid, cursor: cursor === null ? null : Number(cursor) };
+  }
+
+  /**
+   * Łączy bazę z kontem (pierwsze logowanie na tym komputerze albo inne konto): wszystkie lokalne fiszki
+   * trafią do chmury, a z chmury pobierzemy wszystko od początku.
+   */
+  async linkAccount(uid: string): Promise<void> {
+    await this.putSetting("sync_uid", uid);
+    await this.putSetting("sync_cursor", null);
+    await this.db.execute(`UPDATE cards SET dirty = 1`);
+    await this.db.execute(`DELETE FROM sync_deleted`);
+  }
+
+  async setSyncCursor(cursor: number | null): Promise<void> {
+    await this.putSetting("sync_cursor", cursor === null ? null : String(cursor));
+  }
+
+  private async syncCards(where: string, params: unknown[] = []): Promise<SyncCard[]> {
+    const rows = await this.db.select<CardRow>(
+      `SELECT c.*, (SELECT group_concat(t.name, '|') FROM card_tags ct JOIN tags t ON t.id = ct.tag_id
+                    WHERE ct.card_id = c.id) AS tags, NULL AS avg_stars, 0 AS ratings
+       FROM cards c WHERE ${where} ORDER BY c.id`,
+      params,
+    );
+    if (rows.length === 0) return [];
+    const revs = await this.db.select<{ card_id: number; uid: string; stars: number; review_day: string; reviewed_at: string; mode: string | null }>(
+      `SELECT r.card_id, r.uid, r.stars, r.review_day, r.reviewed_at, r.mode FROM reviews r
+       JOIN cards c ON c.id = r.card_id WHERE ${where} ORDER BY r.reviewed_at, r.id`,
+      params,
+    );
+    const byCard = new Map<number, SyncReview[]>();
+    for (const r of revs) {
+      const list = byCard.get(Number(r.card_id)) ?? [];
+      list.push({ uid: r.uid, stars: Number(r.stars) as Stars, day: r.review_day, at: r.reviewed_at, mode: r.mode === "review" ? "review" : r.mode === "learn" ? "learn" : null });
+      byCard.set(Number(r.card_id), list);
+    }
+    return rows.map((r) => rowToSyncCard(r, byCard.get(Number(r.id)) ?? []));
+  }
+
+  /** Fiszki zmienione lokalnie od ostatniej synchronizacji oraz usunięte (jako „nagrobki”). */
+  async pendingChanges(): Promise<SyncCard[]> {
+    const cards = await this.syncCards(`c.dirty = 1`);
+    const dead = await this.db.select<{ uid: string; deleted_at: string }>(`SELECT uid, deleted_at FROM sync_deleted`);
+    return [...cards, ...dead.map((d) => tombstone(d.uid, d.deleted_at))];
+  }
+
+  /** Po wysłaniu: zdejmuje znacznik „do wysłania”, chyba że fiszka zmieniła się w międzyczasie. */
+  async markSent(sent: SyncCard[]): Promise<void> {
+    for (const c of sent) {
+      if (c.deleted) await this.db.execute(`DELETE FROM sync_deleted WHERE uid = $1 AND deleted_at = $2`, [c.uid, c.updatedAt]);
+      else await this.db.execute(`UPDATE cards SET dirty = 0 WHERE uid = $1 AND updated_at = $2`, [c.uid, c.updatedAt]);
+    }
+  }
+
+  /**
+   * Wprowadza zmiany z chmury. Ta sama fiszka (ten sam identyfikator albo to samo pytanie) jest scalana:
+   * historia ocen = suma z obu stron, reszta (treść, stan FSRS, tagi) – nowsza wersja wygrywa.
+   * Zwraca liczbę fiszek zmienionych lokalnie.
+   */
+  async applyRemote(remote: SyncCard[]): Promise<number> {
+    if (remote.length === 0) return 0;
+    const linked = (await this.getSetting("sync_uid")) !== null;
+    const index = await this.db.select<{ id: number; uid: string; question: string }>(`SELECT id, uid, question FROM cards`);
+    const byUid = new Map(index.map((r) => [r.uid, Number(r.id)]));
+    const byQuestion = new Map(index.map((r) => [questionKey(r.question), r]));
+    const remoteUids = new Set(remote.map((r) => r.uid));
+    let changed = 0;
+    for (const r of remote) {
+      let id = byUid.get(r.uid);
+      if (id === undefined && !r.deleted) {
+        // To samo pytanie dodane osobno na dwóch urządzeniach – łączymy w jedną fiszkę pod identyfikatorem z chmury.
+        const twin = byQuestion.get(questionKey(r.question));
+        if (twin && !remoteUids.has(twin.uid) && byUid.get(twin.uid) === Number(twin.id)) {
+          id = Number(twin.id);
+          if (linked) {
+            await this.db.execute(`INSERT OR REPLACE INTO sync_deleted (uid, deleted_at) VALUES ($1, $2)`, [twin.uid, now()]);
+          }
+          await this.db.execute(`UPDATE cards SET uid = $1 WHERE id = $2`, [r.uid, id]);
+          byUid.delete(twin.uid);
+          byUid.set(r.uid, id);
+        }
+      }
+      if (id === undefined) {
+        if (r.deleted) continue;
+        const newId = await this.insertSyncCard(r);
+        byUid.set(r.uid, newId);
+        byQuestion.set(questionKey(r.question), { id: newId, uid: r.uid, question: r.question });
+        changed++;
+        continue;
+      }
+      const [local] = await this.syncCards(`c.id = $1`, [id]);
+      const m = mergeCard(local, r);
+      if (await this.applyMerge(id, local, r, m)) changed++;
+    }
+    await this.pruneTags();
+    return changed;
+  }
+
+  private async applyMerge(id: number, local: SyncCard, remote: SyncCard, m: CardMerge): Promise<boolean> {
+    if (m.action === "delete") {
+      await this.db.execute(`DELETE FROM card_tags WHERE card_id = $1`, [id]);
+      await this.db.execute(`DELETE FROM reviews WHERE card_id = $1`, [id]);
+      await this.db.execute(`DELETE FROM cards WHERE id = $1`, [id]);
+      return true;
+    }
+    for (const rv of m.addReviews) await this.insertReview(id, rv);
+    const differs = m.action === "take" && !sameCardState(local, remote);
+    if (differs) await this.writeCardState(id, remote);
+    if (m.action === "take") {
+      await this.db.execute(`UPDATE cards SET updated_at = $1, dirty = $2 WHERE id = $3`, [remote.updatedAt, m.push ? 1 : 0, id]);
+    } else if (m.push) {
+      await this.db.execute(`UPDATE cards SET dirty = 1 WHERE id = $1`, [id]);
+    }
+    return differs || m.addReviews.length > 0;
+  }
+
+  private async insertSyncCard(r: SyncCard): Promise<number> {
+    const res = await this.db.execute(
+      `INSERT INTO cards (question, answer, repetitions, interval, ease, due_date, created_at, uid, updated_at, dirty)
+       VALUES ($1, $2, 0, 0, 2.5, $3, $4, $5, $6, 0)`,
+      [r.question, r.answer, r.dueDate, r.createdAt, r.uid, r.updatedAt],
+    );
+    const id = res.lastInsertId ?? (await this.lastId());
+    await this.writeCardState(id, r);
+    for (const rv of r.reviews) await this.insertReview(id, rv);
+    return id;
+  }
+
+  private async writeCardState(id: number, r: SyncCard): Promise<void> {
+    await this.db.execute(
+      `UPDATE cards SET question = $1, answer = $2, repetitions = $3, interval = $4, stability = $5, difficulty = $6,
+                        lapses = $7, due_date = $8, last_reviewed = $9, created_at = $10, suspended = $11, stage = $12,
+                        learn_streak = $13, in_pool = $14, learned_day = $15 WHERE id = $16`,
+      [r.question, r.answer, r.repetitions, r.interval, r.stability, r.difficulty, r.lapses, r.dueDate, r.lastReviewed,
+        r.createdAt, r.suspended ? 1 : 0, r.stage, r.learnStreak, r.inPool ? 1 : 0, r.learnedDay, id],
+    );
+    await this.setTags(id, r.tags, false);
+  }
+
+  private async insertReview(cardId: number, rv: SyncReview): Promise<void> {
+    await this.db.execute(
+      `INSERT OR IGNORE INTO reviews (card_id, stars, review_day, reviewed_at, mode, uid) VALUES ($1, $2, $3, $4, $5, $6)`,
+      [cardId, rv.stars, rv.day, rv.at, rv.mode, rv.uid],
+    );
+  }
+
+  /** Ustawienia nauki i dni serii – wspólne dla wszystkich urządzeń. */
+  async localMeta(): Promise<LocalMeta> {
+    const rows = await this.db.select<{ key: string; value: string }>(`SELECT key, value FROM settings`);
+    const m = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    const settings: Record<string, string> = {};
+    for (const k of SYNCED_SETTINGS) if (m[k] !== undefined) settings[k] = m[k];
+    return { settings, settingsUpdatedAt: m.settings_updated_at ?? null, streakDays: await this.studyDays() };
+  }
+
+  async applyMeta(m: MetaMerge): Promise<void> {
+    for (const d of m.addDays) await this.db.execute(`INSERT OR IGNORE INTO streak_days (day) VALUES ($1)`, [d]);
+    if (m.takeSettings) {
+      for (const k of SYNCED_SETTINGS) await this.putSetting(k, m.takeSettings.settings[k] ?? null);
+      await this.putSetting("settings_updated_at", m.takeSettings.settingsUpdatedAt);
+    }
+  }
+
+  private async setTags(cardId: number, tags: string[], prune = true): Promise<void> {
     const names = [...new Set(tags.map(normalizeTag).filter(Boolean))];
     await this.db.execute(`DELETE FROM card_tags WHERE card_id = $1`, [cardId]);
     for (const name of names) {
@@ -546,7 +780,7 @@ export class Store {
       const [tag] = await this.db.select<{ id: number }>(`SELECT id FROM tags WHERE name = $1`, [name]);
       await this.db.execute(`INSERT OR IGNORE INTO card_tags (card_id, tag_id) VALUES ($1, $2)`, [cardId, tag.id]);
     }
-    await this.pruneTags();
+    if (prune) await this.pruneTags();
   }
 
   private async pruneTags(): Promise<void> {
@@ -579,5 +813,31 @@ function rowToCard(r: CardRow): Card {
     stage: r.stage === "review" ? "review" : "learn",
     learnStreak: Number(r.learn_streak ?? 0),
     inPool: Number(r.in_pool ?? 0) === 1,
+  };
+}
+
+function rowToSyncCard(r: CardRow, reviews: SyncReview[]): SyncCard {
+  const c = rowToCard(r);
+  return {
+    uid: r.uid!,
+    updatedAt: r.updated_at ?? c.createdAt,
+    deleted: false,
+    question: c.question,
+    answer: c.answer,
+    tags: c.tags,
+    suspended: c.suspended,
+    repetitions: c.repetitions,
+    interval: c.interval,
+    stability: c.stability,
+    difficulty: c.difficulty,
+    lapses: c.lapses,
+    dueDate: c.dueDate,
+    lastReviewed: c.lastReviewed,
+    createdAt: c.createdAt,
+    stage: c.stage,
+    learnStreak: c.learnStreak,
+    inPool: c.inPool,
+    learnedDay: r.learned_day ?? null,
+    reviews,
   };
 }
