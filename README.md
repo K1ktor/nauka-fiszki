@@ -1,6 +1,6 @@
 # Fiszki – lokalna aplikacja do nauki
 
-Desktopowa aplikacja do samodzielnej nauki z fiszkami. Wszystkie dane zostają na Twoim komputerze (plik SQLite).
+Desktopowa aplikacja do samodzielnej nauki z fiszkami. Dane są na Twoim komputerze (plik SQLite), a po zalogowaniu przez Google także w chmurze (Firestore) i na innych urządzeniach.
 
 ## Funkcje
 
@@ -9,7 +9,10 @@ Desktopowa aplikacja do samodzielnej nauki z fiszkami. Wszystkie dane zostają n
   (nowe fiszki dziennie, docelowa skuteczność).
 - **Logowanie przez Google** (opcjonalne, aplikacja działa też bez konta) – na ekranie powitalnym albo przyciskiem
   „Zaloguj się” w pasku bocznym. Strona logowania otwiera się w przeglądarce systemowej, po zalogowaniu w pasku
-  widać nazwę, e-mail i zdjęcie konta oraz „Wyloguj się”. Sesja przetrwa restart. Kopia fiszek w chmurze – wkrótce.
+  widać nazwę, e-mail i zdjęcie konta oraz „Wyloguj się”. Sesja przetrwa restart.
+- **Synchronizacja z chmurą** (po zalogowaniu) – fiszki, tagi, oceny, stan powtórek, seria dni i ustawienia nauki
+  zapisują się w chmurze i trafiają na inne urządzenia z tym samym kontem. Aplikacja dalej działa bez internetu,
+  zmiany wysyłają się, gdy połączenie wróci. Pod nazwą konta widać „☁ Zsynchronizowano 22:15” (kliknięcie = synchronizuj teraz).
 - **Kreator fiszek** (zakładka Dodaj fiszki → przycisk „Dodaj ręcznie”, `Esc` wraca do importu) – dodawanie po jednej: pytanie i odpowiedź obok siebie, `Tab` przechodzi
   do odpowiedzi, `Ctrl+Enter` zapisuje i czyści pola pod kolejną fiszkę. Tagi zostają między fiszkami, ostrzeżenie o
   duplikacie od razu przy wpisywaniu, opcja „dodaj też odwrotną” (np. przy słówkach) i lista ostatnio dodanych z
@@ -147,6 +150,35 @@ się go przy budowaniu ze zmiennej `GOOGLE_CLIENT_SECRET` (w GitHub Actions – 
 lokalnie np. `$env:GOOGLE_CLIENT_SECRET="GOCSPX-..."; npm run tauri dev`). Bez niego aplikacja działa, ale
 logowanie pokaże komunikat o braku klucza. W trybie przeglądarki (`npm run dev`) używane jest zwykłe okienko Firebase.
 
+## Synchronizacja z chmurą
+
+Lokalna baza SQLite zostaje głównym miejscem pracy. Po zalogowaniu aplikacja synchronizuje ją z Cloud Firestore
+(`src/lib/sync.ts` – scalanie, `src/lib/cloud.ts` – Firestore, `src/lib/useCloudSync.ts` – kiedy): zaraz po
+uruchomieniu/zalogowaniu, kilka sekund po każdej zmianie, co 5 minut, po powrocie do okna i po odzyskaniu internetu.
+
+Dane w Firestore:
+
+- `users/{uid}` – ustawienia nauki (`settings`, `settingsUpdatedAt`) i dni serii (`streakDays`),
+- `users/{uid}/cards/{id fiszki}` – treść, tagi, stan FSRS, etap Nauka/Powtórka i cała historia ocen fiszki;
+  `syncedAt` (czas serwera) pozwala pobierać tylko zmiany od ostatniej synchronizacji.
+
+Zasady scalania (także przy kilku urządzeniach):
+
+- oceny – suma z obu stron (każda ocena ma własny identyfikator, nic nie ginie),
+- treść, tagi, uśpienie, stan FSRS – wygrywa wersja zmieniona później,
+- usunięcie – „nagrobek” z czasem usunięcia, porównywany z czasem ostatniej zmiany,
+- to samo pytanie dodane osobno na dwóch urządzeniach – jedna fiszka,
+- seria – suma dni; ustawienia nauki – nowsze wygrywają (motyw i dźwięki są osobno na każdym urządzeniu).
+
+Pierwsze logowanie na komputerze, na którym są już fiszki, łączy je z tym, co jest w chmurze. Wylogowanie niczego
+nie usuwa – fiszki zostają na komputerze, a zmiany z czasu bez logowania wyślą się przy następnym logowaniu.
+
+Koszty: wystarcza bezpłatny plan Spark (50 tys. odczytów i 20 tys. zapisów dziennie). Ocena fiszki to jeden zapis,
+a synchronizacja bez zmian to 2 odczyty.
+
+Reguły bezpieczeństwa są w `firestore.rules` (każdy widzi tylko swoje dane) – trzeba je wkleić w konsoli Firebase:
+Firestore Database → Reguły → Opublikuj.
+
 ### Jak wydać nową wersję
 
 1. Podnieś numer wersji w `package.json`, `src-tauri/tauri.conf.json` i `src-tauri/Cargo.toml` (np. 0.3.0 → 0.4.0).
@@ -175,6 +207,8 @@ src/
   lib/progress.ts    postęp opanowania, tempo nauki, ostatnie tygodnie
   lib/db.ts          schemat SQLite i operacje na danych
   lib/drivers.ts     SQLite przez Tauri (desktop) lub sql.js (przeglądarka/testy)
+  lib/sync.ts        synchronizacja z chmurą: scalanie danych z kilku urządzeń
+  lib/cloud.ts       Firestore (odczyt/zapis fiszek w chmurze)
   components/        Dashboard, Study (nauka), CardList (fiszki), ImportView
 src-tauri/           powłoka desktopowa Tauri 2 (Rust) z pluginem SQL
 ```

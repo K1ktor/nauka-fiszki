@@ -1,0 +1,12 @@
+rules_version = '2';
+
+// Reguły bezpieczeństwa Firestore dla aplikacji Fiszki.
+// Każdy zalogowany użytkownik widzi i zmienia wyłącznie własne dane: users/{swój uid} i wszystko pod nim.
+// Wkleić w konsoli Firebase: Firestore Database → Reguły → Opublikuj.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}

@@ -3,7 +3,7 @@
 // (Rust: src-tauri/src/auth.rs), a tutaj tylko przekazujemy otrzymany id_token do Firebase.
 // W trybie przeglądarki (npm run dev) używamy zwykłego okienka Firebase.
 // Firebase trzyma sesję w IndexedDB i sam odświeża tokeny, więc logowanie przetrwa restart aplikacji.
-import { initializeApp } from "firebase/app";
+import { FirebaseApp, initializeApp } from "firebase/app";
 import {
   Auth,
   GoogleAuthProvider,
@@ -39,12 +39,18 @@ export interface Account {
 /** Logowanie przerwane przez użytkownika (Anuluj w aplikacji albo w oknie Google) – bez komunikatu o błędzie. */
 export class SignInCancelled extends Error {}
 
+let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
 
-function getAuthInstance(): Auth {
+export function firebaseApp(): FirebaseApp {
+  if (!app) app = initializeApp(firebaseConfig);
+  return app;
+}
+
+/** Instancja logowania – musi istnieć, zanim Firestore poprosi o token zalogowanego użytkownika. */
+export function getAuthInstance(): Auth {
   if (!auth) {
-    const app = initializeApp(firebaseConfig);
-    auth = initializeAuth(app, {
+    auth = initializeAuth(firebaseApp(), {
       persistence: [indexedDBLocalPersistence, browserLocalPersistence],
       // Okienko logowania tylko w przeglądarce; w aplikacji nie ładujemy skryptów Google do webview.
       ...(isTauri() ? {} : { popupRedirectResolver: browserPopupRedirectResolver }),
