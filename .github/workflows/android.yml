@@ -1,0 +1,105 @@
+# Buduje aplikację na Androida (plik APK).
+# - przy każdym PR: APK do pobrania w zakładce „Artifacts” przebiegu (do sprawdzenia na telefonie),
+# - wywoływany z „Wydanie”: dołącza Fiszki-android.apk do wydania na GitHub Releases.
+# Podpis: sekrety ANDROID_KEYSTORE (plik .jks w base64) i ANDROID_KEY_PASSWORD (alias klucza: fiszki).
+# Ten sam klucz musi podpisywać każdą wersję, inaczej Android nie zainstaluje aktualizacji „na wierzch”.
+name: Android
+
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Android SDK i NDK są już na obrazie ubuntu-latest (ANDROID_HOME, ANDROID_NDK_LATEST_HOME).
+      - name: Android NDK
+        run: |
+          if [ -n "$ANDROID_NDK_LATEST_HOME" ] && [ -d "$ANDROID_NDK_LATEST_HOME" ]; then
+            NDK_DIR="$ANDROID_NDK_LATEST_HOME"
+          else
+            SDKM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+            NDK=$("$SDKM" --list 2>/dev/null | grep -oE 'ndk;[0-9]+\.[0-9]+\.[0-9]+' | sort -uV | tail -1)
+            yes | "$SDKM" --install "$NDK" > /dev/null
+            NDK_DIR="$ANDROID_HOME/${NDK/;//}"
+          fi
+          echo "NDK: $NDK_DIR"
+          echo "NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci
+
+      - run: npm test
+
+      - name: Klucz podpisu
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          KS="$RUNNER_TEMP/fiszki-android.jks"
+          if [ -n "$ANDROID_KEYSTORE" ]; then
+            echo "$ANDROID_KEYSTORE" | base64 -d > "$KS"
+            PASS="$ANDROID_KEY_PASSWORD"
+          elif [ "${{ inputs.release }}" = "true" ]; then
+            echo "::error::Brak sekretu ANDROID_KEYSTORE – wydanie musi być podpisane stałym kluczem."
+            exit 1
+          else
+            echo "::warning::Brak sekretu ANDROID_KEYSTORE – APK podpisany jednorazowym kluczem (tylko do testów)."
+            PASS=test-only-password
+            keytool -genkeypair -keystore "$KS" -storetype PKCS12 -alias fiszki -keyalg RSA -keysize 2048 \
+              -validity 365 -storepass "$PASS" -keypass "$PASS" -dname "CN=Fiszki test"
+          fi
+          printf 'storeFile=%s\nkeyAlias=fiszki\npassword=%s\n' "$KS" "$PASS" > src-tauri/gen/android/keystore.properties
+
+      - name: Budowanie APK
+        env:
+          # „Tajny klucz” klienta OAuth Google – ten sam co na Windowsie, patrz src-tauri/src/auth.rs.
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: npx tauri android build --apk --target aarch64 --target armv7
+
+      - name: Plik Fiszki-android.apk
+        run: |
+          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' | head -1)
+          echo "Zbudowano: $APK"
+          cp "$APK" Fiszki-android.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fiszki-android
+          path: Fiszki-android.apk
+
+      - name: Dołączenie do wydania
+        if: inputs.release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          gh release upload "v$VERSION" Fiszki-android.apk --clobber

@@ -191,7 +191,7 @@ export default function Study({ store, tags, onChange, onDone }: Props) {
                 <b>{STAR_LABELS[hover]}</b> · {sendsBackToLearn(hover) ? <>wraca do <b>Nauki</b></> : <>następna powtórka <b>{formatInterval(preview[hover])}</b></>}
               </>
             ) : (
-              <span className="muted">Kliknij gwiazdkę lub naciśnij 1–5</span>
+              <span className="muted">Kliknij gwiazdkę<span className="keys-only"> lub naciśnij 1–5</span></span>
             )}
           </div>
           <div className="rating-legend muted">

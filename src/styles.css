@@ -103,6 +103,8 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); ou
   background: var(--surface); display: flex; flex-direction: column; gap: 1.4667rem; position: sticky; top: 0; height: 100vh;
 }
 .logo { font-weight: 700; font-size: 1.2rem; padding: 0 0.6667rem; }
+.sidebar-extra { display: flex; flex-direction: column; gap: 1.4667rem; flex: 1; min-height: 0; }
+.menu-btn, .nav-icon, .nav-short, .menu-backdrop { display: none; }
 .logo-mark { color: var(--accent); }
 .sidebar nav { display: flex; flex-direction: column; gap: 0.2667rem; }
 .nav { text-align: left; border: none; background: none; padding: 0.6rem 0.8rem; }
@@ -206,16 +208,57 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); ou
 .preview th { color: var(--muted); font-weight: 500; font-size: 0.8rem; }
 .success { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); padding: 0.8rem 1.0667rem; border-radius: 0.6667rem; font-weight: 600; }
 
+/* Telefon: pasek u góry (logo + menu konta/ustawień), zakładki na dolnym pasku. */
 @media (max-width: 760px) {
-  .app { flex-direction: column; }
-  .sidebar { width: auto; height: auto; position: static; flex-direction: row; align-items: center; padding: 0.6667rem 1.0667rem; border-right: none; border-bottom: 1px solid var(--border); }
-  .sidebar nav { flex-direction: row; overflow-x: auto; }
+  .app { flex-direction: column; padding-bottom: calc(4.2rem + env(safe-area-inset-bottom, 0px)); }
+  .sidebar {
+    width: auto; height: auto; position: sticky; top: 0; z-index: 20; gap: 0;
+    padding: calc(0.5rem + env(safe-area-inset-top, 0px)) 1rem 0.5rem; border-right: none; border-bottom: 1px solid var(--border);
+  }
+  .sidebar-top { display: flex; align-items: center; justify-content: space-between; min-height: 2.6rem; }
+  .logo { padding: 0; }
+  .menu-btn {
+    display: inline-flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.6rem; padding: 0;
+    border-radius: 50%; font-size: 1.15rem; background: var(--surface-2); border: none;
+  }
+  .menu-avatar { display: inline-flex; }
+  .menu-avatar .avatar { width: 2.2rem; height: 2.2rem; }
+  .sidebar-extra { display: none; }
+  .sidebar.open .sidebar-extra {
+    display: flex; gap: 1rem; padding: 0.9rem 0 0.6rem; max-height: calc(100vh - 9rem); overflow-y: auto;
+  }
+  .sidebar.open .theme-switch { margin-top: 0; }
+  .menu-backdrop { display: block; position: fixed; inset: 0; z-index: 15; background: rgba(0, 0, 0, 0.35); }
+  .sidebar .main-nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; flex-direction: row; gap: 0.25rem;
+    background: var(--surface); border-top: 1px solid var(--border);
+    padding: 0.3rem 0.5rem calc(0.3rem + env(safe-area-inset-bottom, 0px));
+  }
+  .main-nav .nav {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.1rem;
+    text-align: center; padding: 0.4rem 0.2rem; font-size: 0.8rem; border-radius: 0.8rem;
+  }
+  .main-nav .nav:hover { background: none; }
+  .main-nav .nav.active { background: var(--accent-soft); }
+  .nav-icon { display: block; font-size: 1.25rem; line-height: 1.2; }
+  .nav-label { display: none; }
+  .nav-short { display: block; }
   .hint { display: none; }
-  .theme-switch { margin-top: 0; margin-left: auto; }
-  .content { padding: 1.3333rem 1.0667rem; }
+  .content { padding: 1.2rem 1rem; width: 100%; }
   .stats { grid-template-columns: 1fr 1fr; }
   .two-col { grid-template-columns: 1fr; }
   .flashcard { padding: 1.6rem; }
+  h1 { font-size: 1.5rem; }
+  .toolbar { flex-wrap: wrap; }
+  .toolbar select { width: auto; flex: 1 1 10rem; min-width: 0; }
+  .panel-head { flex-wrap: wrap; }
+}
+
+/* Ekran dotykowy: bez podpowiedzi skrótów klawiszowych na przyciskach, większe pola do stuknięcia. */
+@media (hover: none) and (pointer: coarse) {
+  button kbd, .keys-only { display: none; }
+  button.primary, button.big, .nav, .menu-btn { min-height: 2.6rem; }
+  input, textarea, select { font-size: 16px; }
 }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
