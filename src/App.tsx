@@ -19,6 +19,14 @@ import { Account, watchAccount } from "./lib/auth";
 import { applyTheme, loadTheme, Theme } from "./lib/theme";
 import { useCloudSync } from "./lib/useCloudSync";
 import { setSoundsEnabled, sfx, soundsEnabled } from "./lib/sounds";
+import Splash, { BootStage } from "./components/Splash";
+
+/** Ekran ładowania widać co najmniej tyle, żeby animacja logo nie mignęła. */
+const SPLASH_MIN_MS = 1100;
+/** Dłużej nie czekamy na pierwszą synchronizację (np. brak internetu) – dokończy się w tle. */
+const SPLASH_SYNC_MAX_MS = 5000;
+/** Ostateczny limit czekania na konto i synchronizację od uruchomienia. */
+const SPLASH_MAX_MS = 9000;
 
 const THEMES: { id: Theme; icon: string; label: string }[] = [
   { id: "system", icon: "🖥", label: "Motyw systemowy" },
@@ -91,11 +99,37 @@ export default function App() {
     })();
   }, []);
 
+  // Ekran ładowania: baza → konto (Firebase odczytuje zapisaną sesję) → pierwsza synchronizacja.
+  const syncing = !!account && (sync.status.state === "off" || sync.status.state === "syncing");
+  const bootStage: BootStage = !store ? "db" : account === undefined ? "account" : syncing ? "sync" : "ready";
+  const [minShown, setMinShown] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
+  const [syncTimedOut, setSyncTimedOut] = useState(false);
+  const [splashGone, setSplashGone] = useState(false);
+  const hideSplash = useCallback(() => setSplashGone(true), []);
+  useEffect(() => {
+    const a = setTimeout(() => setMinShown(true), SPLASH_MIN_MS);
+    const b = setTimeout(() => setTimedOut(true), SPLASH_MAX_MS);
+    return () => {
+      clearTimeout(a);
+      clearTimeout(b);
+    };
+  }, []);
+  useEffect(() => {
+    if (bootStage !== "sync") return;
+    const t = setTimeout(() => setSyncTimedOut(true), SPLASH_SYNC_MAX_MS);
+    return () => clearTimeout(t);
+  }, [bootStage]);
+  const booted = !!store && minShown && (bootStage === "ready" || syncTimedOut || timedOut);
+  const splash = !splashGone && <Splash stage={booted ? "ready" : bootStage} leaving={booted} onGone={hideSplash} />;
+
   if (error) return <div className="center error">Nie udało się otworzyć bazy danych: {error}</div>;
-  if (!store) return <div className="center muted">Ładowanie…</div>;
+  if (!store) return <>{splash}</>;
 
   if (onboarding) {
     return (
+      <>
+      {splash}
       <Onboarding
         store={store}
         account={account ?? null}
@@ -110,6 +144,7 @@ export default function App() {
           }
         }}
       />
+      </>
     );
   }
 
@@ -217,6 +252,7 @@ export default function App() {
         )}
         </div>
       </main>
+      {splash}
     </div>
   );
 }
