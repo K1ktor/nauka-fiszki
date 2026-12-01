@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Fiszki",
-  "version": "0.12.1",
+  "version": "0.12.2",
   "identifier": "pl.fiszki.nauka",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -17,7 +17,8 @@
         "height": 760,
         "minWidth": 720,
         "minHeight": 560,
-        "maximized": true
+        "maximized": true,
+        "backgroundColor": "#141413"
       }
     ],
     "security": {
