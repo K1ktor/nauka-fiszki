@@ -14,7 +14,7 @@ import PracticeSetup from "./components/PracticeSetup";
 import Practice from "./components/Practice";
 import Updater from "./components/Updater";
 import Onboarding from "./components/Onboarding";
-import AccountBox from "./components/AccountBox";
+import AccountBox, { Avatar } from "./components/AccountBox";
 import { Account, watchAccount } from "./lib/auth";
 import { applyTheme, loadTheme, Theme } from "./lib/theme";
 import { useCloudSync } from "./lib/useCloudSync";
@@ -36,11 +36,12 @@ const THEMES: { id: Theme; icon: string; label: string }[] = [
 
 export type View = "dashboard" | "learn" | "study" | "learn-setup" | "learn-session" | "practice-setup" | "practice" | "cards" | "import";
 
-const NAV: { id: View; label: string }[] = [
-  { id: "dashboard", label: "Dziś" },
-  { id: "learn", label: "Nauka" },
-  { id: "cards", label: "Fiszki" },
-  { id: "import", label: "Dodaj fiszki" },
+// Na telefonie zakładki są na dolnym pasku: ikona + krótka nazwa.
+const NAV: { id: View; label: string; short: string; icon: string }[] = [
+  { id: "dashboard", label: "Dziś", short: "Dziś", icon: "🏠" },
+  { id: "learn", label: "Nauka", short: "Nauka", icon: "🧠" },
+  { id: "cards", label: "Fiszki", short: "Fiszki", icon: "🗂️" },
+  { id: "import", label: "Dodaj fiszki", short: "Dodaj", icon: "➕" },
 ];
 
 function navOf(v: View): View {
@@ -54,6 +55,8 @@ export default function App() {
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View>("dashboard");
+  // Telefon: rozwijane menu z kontem i ustawieniami (na komputerze zawsze widoczne w pasku bocznym).
+  const [menuOpen, setMenuOpen] = useState(false);
   const [addMode, setAddMode] = useState<"creator" | "csv">("csv");
   const [studyTags, setStudyTags] = useState<string[]>([]);
   const [learnTags, setLearnTags] = useState<string[]>([]);
@@ -152,36 +155,46 @@ export default function App() {
 
   return (
     <div className="app">
-      <aside className="sidebar">
-        <div className="logo">
-          <span className="logo-mark">◆</span> Fiszki
+      <aside className={menuOpen ? "sidebar open" : "sidebar"}>
+        <div className="sidebar-top">
+          <div className="logo">
+            <span className="logo-mark">◆</span> Fiszki
+          </div>
+          <button className="menu-btn" aria-expanded={menuOpen} aria-label="Konto i ustawienia" onClick={() => setMenuOpen((o) => !o)}>
+            {menuOpen ? "✕" : account ? <span className="menu-avatar"><Avatar account={account} /></span> : "☰"}
+          </button>
         </div>
-        <nav>
+        <nav className="main-nav">
           {NAV.map((n) => (
-            <button key={n.id} className={navOf(view) === n.id ? "nav active" : "nav"} onClick={() => { setView(n.id); if (n.id === "import") setAddMode("csv"); }}>
-              {n.label}
+            <button key={n.id} className={navOf(view) === n.id ? "nav active" : "nav"} onClick={() => { setView(n.id); setMenuOpen(false); if (n.id === "import") setAddMode("csv"); }}>
+              <span className="nav-icon" aria-hidden="true">{n.icon}</span>
+              <span className="nav-label">{n.label}</span>
+              <span className="nav-short">{n.short}</span>
             </button>
           ))}
         </nav>
-        {account !== undefined && <AccountBox account={account} sync={sync.status} onSyncNow={sync.syncNow} />}
-        <div className="theme-switch" role="radiogroup" aria-label="Motyw">
-          {THEMES.map((t) => (
-            <button key={t.id} className={theme === t.id ? "on" : ""} title={t.label} aria-label={t.label} aria-checked={theme === t.id} role="radio" onClick={() => changeTheme(t.id)}>
-              {t.icon}
-            </button>
-          ))}
+        <div className="sidebar-extra">
+          {account !== undefined && <AccountBox account={account} sync={sync.status} onSyncNow={sync.syncNow} />}
+          <div className="theme-switch" role="radiogroup" aria-label="Motyw">
+            {THEMES.map((t) => (
+              <button key={t.id} className={theme === t.id ? "on" : ""} title={t.label} aria-label={t.label} aria-checked={theme === t.id} role="radio" onClick={() => changeTheme(t.id)}>
+                {t.icon}
+              </button>
+            ))}
+          </div>
+          <label className="sound-switch" title={sound ? "Dźwięki włączone" : "Dźwięki wyłączone"}>
+            <span>{sound ? "🔊" : "🔇"} Dźwięki</span>
+            <input type="checkbox" role="switch" checked={sound} onChange={toggleSound} aria-label="Dźwięki" />
+            <span className={sound ? "switch-track on" : "switch-track"} aria-hidden="true"><span className="switch-knob" /></span>
+          </label>
+          {!isTauri() && <div className="hint">Tryb przeglądarki: dane w localStorage</div>}
+          <button className="link app-version" onClick={() => { setMenuOpen(false); setOnboarding(true); }} title="Otwórz ponownie ekran powitalny (fiszki i ustawienia zostają)">
+            Ekran powitalny
+          </button>
+          {appVersion && <div className="app-version">Wersja {appVersion}</div>}
         </div>
-        <label className="sound-switch" title={sound ? "Dźwięki włączone" : "Dźwięki wyłączone"}>
-          <span>{sound ? "🔊" : "🔇"} Dźwięki</span>
-          <input type="checkbox" role="switch" checked={sound} onChange={toggleSound} aria-label="Dźwięki" />
-          <span className={sound ? "switch-track on" : "switch-track"} aria-hidden="true"><span className="switch-knob" /></span>
-        </label>
-        {!isTauri() && <div className="hint">Tryb przeglądarki: dane w localStorage</div>}
-        <button className="link app-version" onClick={() => setOnboarding(true)} title="Otwórz ponownie ekran powitalny (fiszki i ustawienia zostają)">
-          Ekran powitalny
-        </button>
-        {appVersion && <div className="app-version">Wersja {appVersion}</div>}
       </aside>
+      {menuOpen && <div className="menu-backdrop" onClick={() => setMenuOpen(false)} />}
       <main className="content">
         <Updater />
         {/* Klucz = zakładka: przy każdej zmianie ekranu nowa zawartość łagodnie się pojawia. */}

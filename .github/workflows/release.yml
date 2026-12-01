@@ -1,4 +1,4 @@
-# Buduje instalator Windows i publikuje wydanie na GitHub Releases razem z latest.json,
+# Buduje instalator Windows (i APK na Androida, patrz android.yml) i publikuje wydanie na GitHub Releases razem z latest.json,
 # z którego aplikacja sama pobiera aktualizacje.
 # Uruchamia się po wypchnięciu gałęzi "wydanie" (git push origin main:wydanie)
 # albo tagu (git tag v0.4.0 && git push origin v0.4.0). Tag v<wersja> tworzy się sam.
@@ -50,3 +50,11 @@ jobs:
           includeUpdaterJson: true
           updaterJsonPreferNsis: true
           args: --bundles nsis
+
+  # APK na Androida dołączany do tego samego wydania (po utworzeniu go przez zadanie windows).
+  android:
+    needs: windows
+    uses: ./.github/workflows/android.yml
+    with:
+      release: true
+    secrets: inherit

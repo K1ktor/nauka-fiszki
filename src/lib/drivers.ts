@@ -4,6 +4,11 @@ export function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
+/** Aplikacja na telefonie z Androidem (webview Androida). */
+export function isAndroid(): boolean {
+  return typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+}
+
 /** SQLite w pliku fiszki.db w katalogu danych aplikacji (Tauri). */
 export async function tauriDriver(): Promise<SqlDriver> {
   const { default: Database } = await import("@tauri-apps/plugin-sql");
