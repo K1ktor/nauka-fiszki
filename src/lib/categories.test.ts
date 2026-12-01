@@ -335,3 +335,37 @@ describe("pasek postępu kategorii", () => {
     expect(p).toEqual({ done: 2, learning: 2, todo: 2, due: 1 });
   });
 });
+
+describe("paski kafelków w Nauce, Powtórce i trybie swobodnym", () => {
+  const T = "2026-12-01";
+  const base = { suspended: false, inPool: false, learnStreak: 0, dueDate: T, stage: "learn" } as const;
+  let id = 0;
+  const c = (o: Partial<import("./db").Card>) => ({ ...base, id: ++id, interval: 0, lastReviewed: null, ...o }) as import("./db").Card;
+
+  it("Powtórka: powtórzone dziś / do powtórzenia dziś", async () => {
+    const { reviewTodayProgress } = await import("./db");
+    const a = c({ stage: "review", dueDate: "2026-12-04", lastReviewed: T }); // powtórzona dziś
+    const b = c({ stage: "learn", lastReviewed: T }); // dziś 1★ w Powtórce → wróciła do Nauki, też powtórzona
+    const due = c({ stage: "review", dueDate: "2026-11-30", lastReviewed: "2026-11-20" });
+    const later = c({ stage: "review", dueDate: "2026-12-05", lastReviewed: "2026-11-28" });
+    const off = c({ stage: "review", dueDate: T, suspended: true });
+    expect(reviewTodayProgress([a, b, due, later, off], new Set([a.id, b.id]), T)).toEqual({ done: 2, left: 1 });
+  });
+
+  it("Nauka: w Powtórce / wszystkie", async () => {
+    const { learnProgress } = await import("./db");
+    expect(learnProgress([c({ stage: "review" }), c({}), c({ inPool: true }), c({ stage: "review", suspended: true })])).toEqual({ inReview: 1, total: 3 });
+  });
+
+  it("Tryb swobodny: nauczone / w Powtórce / w Nauce / nowe", async () => {
+    const { stageProgress } = await import("./db");
+    const p = stageProgress([
+      c({ stage: "review", interval: 30, lastReviewed: "2026-11-01" }),
+      c({ stage: "review", interval: 5, lastReviewed: "2026-11-28" }),
+      c({ stage: "learn", lastReviewed: "2026-11-30" }),
+      c({}),
+      c({}),
+    ]);
+    expect(p).toEqual({ mastered: 1, review: 1, learning: 1, fresh: 2 });
+  });
+});

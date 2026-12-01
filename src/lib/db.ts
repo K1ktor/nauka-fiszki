@@ -126,6 +126,66 @@ export function catProgress(cards: Card[], today: DayString): CatProgress {
   return p;
 }
 
+/**
+ * Pasek kafelka w Powtórce: powtórzone dziś / do powtórzenia dziś (zielony i szary).
+ * „Powtórzone” = fiszki ocenione dziś w Powtórce (także te, które po 1★ wróciły do Nauki).
+ */
+export interface ReviewTodayProgress {
+  done: number;
+  left: number;
+}
+
+export function reviewTodayProgress(cards: Card[], reviewedToday: Set<number>, today: DayString): ReviewTodayProgress {
+  let done = 0;
+  let left = 0;
+  for (const c of cards) {
+    if (c.suspended) continue;
+    if (reviewedToday.has(c.id)) done++;
+    else if (c.stage === "review" && c.dueDate <= today) left++;
+  }
+  return { done, left };
+}
+
+/** Pasek kafelka w Nauce: fiszki, które trafiły już do Powtórki / wszystkie fiszki (fioletowy i szary). */
+export interface LearnProgress {
+  inReview: number;
+  total: number;
+}
+
+export function learnProgress(cards: Card[]): LearnProgress {
+  let inReview = 0;
+  let total = 0;
+  for (const c of cards) {
+    if (c.suspended) continue;
+    total++;
+    if (c.stage === "review") inReview++;
+  }
+  return { inReview, total };
+}
+
+/**
+ * Pasek kafelka w trybie swobodnym, 4 kolory: nauczone (kolejna powtórka za 21+ dni, zielony),
+ * w Powtórce (ciemny fiolet), w Nauce – już oceniane (fiolet), nowe – jeszcze nieoceniane (szary).
+ */
+export interface StageProgress {
+  mastered: number;
+  review: number;
+  learning: number;
+  fresh: number;
+}
+
+export function stageProgress(cards: Card[]): StageProgress {
+  const p: StageProgress = { mastered: 0, review: 0, learning: 0, fresh: 0 };
+  for (const c of cards) {
+    if (c.suspended) continue;
+    if (isMastered(c.interval, c.lastReviewed)) p.mastered++;
+    else if (c.stage === "review") p.review++;
+    else if (c.lastReviewed !== null) p.learning++;
+    else p.fresh++;
+  }
+  return p;
+}
+
 export interface TagInfo {
   name: string;
   count: number;
@@ -401,6 +461,15 @@ export class Store {
       [today],
     );
     return Number(r?.n ?? 0);
+  }
+
+  /** Fiszki ocenione dziś w Powtórce (paski „powtórzone dziś” w zakładce Powtórka). */
+  async reviewedTodayIds(today: DayString): Promise<Set<number>> {
+    const rows = await this.db.select<{ id: number }>(
+      `SELECT DISTINCT card_id AS id FROM reviews WHERE review_day = $1 AND mode = 'review'`,
+      [today],
+    );
+    return new Set(rows.map((r) => Number(r.id)));
   }
 
   /**

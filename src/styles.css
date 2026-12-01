@@ -17,6 +17,15 @@
   --heat-2: #9d97ef;
   --heat-3: #6f66e6;
   --heat-4: #4338ca;
+  /* Paski postępu: fiolet (w Nauce / w Powtórce) i ciemny fiolet (w Powtórce w trybie swobodnym). */
+  --violet: #a78bfa;
+  --violet-deep: #6d28d9;
+  /* Kot – maskotka (src/components/Mascot.tsx). */
+  --cat-fur: #f4a259;
+  --cat-fur-dark: #d97d33;
+  --cat-belly: #fff4e6;
+  --cat-line: #3a2a1e;
+  --cat-ear: #f6b4ad;
   --radius: 14px;
   font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   /* Rozmiar bazowy rośnie z szerokością okna: 15px do ~1440px, do 21px na 4K. */
@@ -42,6 +51,11 @@
     --heat-2: #5650a8;
     --heat-3: #7b74e0;
     --heat-4: #a8a3ff;
+    --violet: #b79cff;
+    --violet-deep: #7c3aed;
+    --cat-fur: #eb9a52;
+    --cat-fur-dark: #c9722e;
+    --cat-belly: #fbe9d6;
   
   }
 }
@@ -61,6 +75,11 @@
     --heat-2: #5650a8;
     --heat-3: #7b74e0;
     --heat-4: #a8a3ff;
+    --violet: #b79cff;
+    --violet-deep: #7c3aed;
+    --cat-fur: #eb9a52;
+    --cat-fur-dark: #c9722e;
+    --cat-belly: #fbe9d6;
   
 }
 
@@ -537,6 +556,8 @@ button.link.app-version:hover { color: var(--accent); }
 .m-mastered { background: var(--ok); }
 .m-learning { background: var(--accent); }
 .m-new { background: var(--muted); opacity: 0.45; }
+.m-violet { background: var(--violet); }
+.m-violet-deep { background: var(--violet-deep); }
 .m-star { background: var(--star); }
 .mastery-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6667rem; flex: 1; }
 .m-tile { background: var(--surface-2); border-radius: 0.7333rem; padding: 0.8rem 0.9333rem; display: flex; flex-direction: column; justify-content: center; gap: 0.1333rem; }
@@ -733,3 +754,40 @@ button.link.app-version:hover { color: var(--accent); }
 .study-top { display: flex; align-items: center; gap: 0.8rem; }
 .study-top .progress { flex: 1; }
 .study-back { position: static; flex: none; }
+
+/* Kafelki kategorii: „Nauczone” w Nauce, „Wszystko powtórzone” z kotem w Powtórce, ustawienia trybu swobodnego. */
+.cat-tile.learned { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); }
+.cat-tile.learned:disabled { opacity: 1; }
+.cat-learned { font-weight: 650; color: var(--ok); }
+.cat-learned .muted { font-weight: 400; }
+.cat-learned svg { vertical-align: -0.3rem; margin-right: 0.3rem; width: 1.25rem; height: 1.25rem; padding: 0.15rem; border-radius: 50%; background: var(--ok); fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.all-done { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 1.5rem 1rem 2rem; }
+.all-done h1 { margin: 0.6rem 0 0.4rem; }
+.all-done p { max-width: 28rem; margin: 0; }
+.all-done .cat-up { top: 0; }
+.practice-setup { margin-top: 0.4rem; }
+.practice-setup .mode-lead { margin: 0 0 0.8rem; text-align: center; }
+.practice-setup h2 { margin-top: 1rem; }
+.practice-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 2rem; }
+.practice-opts .star-filter { margin-bottom: 0; }
+
+/* Kot */
+.mascot { display: block; max-width: 100%; overflow: visible; }
+.mascot .cat-shadow { fill: var(--text); opacity: 0.08; }
+.mascot .cat-fur, .mascot .cat-tail-fur { fill: var(--cat-fur); }
+.mascot .cat-tail-fur, .mascot .cat-tail-tip { fill: none; stroke-width: 15; stroke-linecap: round; }
+.mascot .cat-tail-fur { stroke: var(--cat-fur); }
+.mascot .cat-tail-tip { stroke: var(--cat-fur-dark); }
+.mascot .cat-belly, .mascot .cat-paw { fill: var(--cat-belly); }
+.mascot .cat-ear { fill: var(--cat-ear); }
+.mascot .cat-stripe { fill: none; stroke: var(--cat-fur-dark); stroke-width: 4; stroke-linecap: round; }
+.mascot .cat-stripe.thin { stroke-width: 3; }
+.mascot .cat-line { fill: none; stroke: var(--cat-line); stroke-width: 3.6; stroke-linecap: round; }
+.mascot .cat-line.thin { stroke-width: 2.4; }
+.mascot .cat-whisker { stroke: var(--cat-line); stroke-width: 1.8; stroke-linecap: round; opacity: 0.45; }
+.mascot .cat-blush { fill: #f2836b; opacity: 0.45; }
+.mascot .cat-nose { fill: #e0675c; }
+.mascot .cat-card { fill: var(--surface); stroke: var(--border); stroke-width: 2; }
+.mascot .cat-card.back { fill: var(--surface-2); }
+.mascot .cat-check { fill: none; stroke: var(--ok); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.mascot .cat-sparkles { fill: var(--accent); }
