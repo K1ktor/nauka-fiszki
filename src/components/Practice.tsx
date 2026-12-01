@@ -5,6 +5,7 @@ import TypedAnswer from "./TypedAnswer";
 import Burst from "./Burst";
 import { sfx } from "../lib/sounds";
 import RichText from "./RichText";
+import Mascot from "./Mascot";
 
 interface Props {
   store: Store;
@@ -88,7 +89,8 @@ export default function Practice({ store, tags, sel = ALL, shuffle, stars, onBac
     return (
       <div className="empty">
         <Burst burstKey={`done-${round}`} />
-        <h1>Przejrzano wszystkie fiszki 👏</h1>
+        <Mascot pose="book" size={10} />
+        <h1>Przejrzano wszystkie fiszki</h1>
         <p className="muted">
           {queue.length} fiszek{tags.length ? ` z tagów ${tags.map((t) => "#" + t).join(", ")}` : ""}
           {stars.below !== null ? ` ze średnią poniżej ${stars.below.toLocaleString("pl-PL")}★` : ""}. Bez wpływu na terminy powtórek.

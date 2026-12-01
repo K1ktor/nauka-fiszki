@@ -243,18 +243,28 @@
   .splash.leaving .splash-inner { transform: scale(1.08); filter: blur(4px); transition: transform 0.55s var(--out), filter 0.55s; }
 }
 
-/* Kot „Wszystko powtórzone” (src/components/Mascot.tsx): wejście, machanie ogonem, iskierki. */
+/* Kot – maskotka (src/components/Mascot.tsx): wejście, ogon, mrugnięcie, „zzz”, iskierki, machanie łapką. */
 @media (prefers-reduced-motion: no-preference) {
-  .all-done .mascot { animation: cat-in 0.6s var(--spring) both; }
-  .mascot .cat-tail { transform-origin: 150px 162px; transform-box: view-box; animation: cat-tail 2.6s ease-in-out infinite; }
-  .mascot .cat-head { transform-origin: 112px 110px; transform-box: view-box; animation: cat-head 5s ease-in-out infinite; }
-  .mascot .cat-sparkles path { transform-box: fill-box; transform-origin: center; animation: cat-spark 2.2s ease-in-out infinite; }
-  .mascot .cat-sparkles path:nth-child(2) { animation-delay: 0.7s; }
-  .mascot .cat-sparkles path:nth-child(3) { animation-delay: 1.4s; }
+  .all-done .mascot, .empty .mascot { animation: kot-in 0.6s var(--spring) both; }
+  .mascot .kot-tail { transform-origin: 70px 176px; transform-box: view-box; animation: kot-tail 2.8s ease-in-out infinite; }
+  .kot-sleep .kot-tail { transform-origin: 174px 170px; animation-duration: 4s; }
+  .mascot .kot-eyes { transform-origin: center; transform-box: fill-box; animation: kot-blink 4.5s infinite; }
+  .mascot .kot-sparkles path, .mascot .kot-marks { transform-box: fill-box; transform-origin: center; animation: kot-spark 2.2s ease-in-out infinite; }
+  .mascot .kot-sparkles path:nth-child(2) { animation-delay: 0.7s; }
+  .mascot .kot-sparkles path:nth-child(3) { animation-delay: 1.4s; }
+  .mascot .kot-zzz text { animation: kot-zzz 3s ease-in-out infinite; }
+  .mascot .kot-zzz text:nth-child(2) { animation-delay: 0.5s; }
+  .mascot .kot-zzz text:nth-child(3) { animation-delay: 1s; }
+  .mascot .kot-wave { transform-origin: 128px 132px; transform-box: view-box; animation: kot-wave 1.2s ease-in-out infinite; }
+  .splash-kot { animation: kot-peek 0.5s 0.55s var(--spring) both; }
+  @keyframes kot-peek { from { opacity: 0; transform: translateY(1.2rem); } }
   .all-done h1, .all-done p { animation: splash-label 0.5s 0.25s var(--out) both; }
 
-  @keyframes cat-in { from { opacity: 0; transform: translateY(1rem) scale(0.9); } }
-  @keyframes cat-tail { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-9deg); } }
-  @keyframes cat-head { 0%, 70%, 100% { transform: rotate(0deg); } 80% { transform: rotate(-4deg); } 90% { transform: rotate(2deg); } }
-  @keyframes cat-spark { 0%, 100% { opacity: 0.25; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1.1); } }
+  @keyframes kot-in { from { opacity: 0; transform: translateY(1rem) scale(0.9); } }
+  @keyframes kot-tail { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(8deg); } }
+  @keyframes kot-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+  @keyframes kot-spark { 0%, 100% { opacity: 0.35; transform: scale(0.75); } 50% { opacity: 1; transform: scale(1.1); } }
+  @keyframes kot-zzz { 0%, 100% { opacity: 0.3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-4px); } }
+  @keyframes kot-wave { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(14deg); } }
 }
+

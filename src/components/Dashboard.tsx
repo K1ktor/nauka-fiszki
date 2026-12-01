@@ -12,6 +12,7 @@ import { useCountUp } from "../lib/juice";
  */
 const EGG_CHANCE: number = 0;
 import { computeProgress, formatEta, lastWeeks, MASTERED_DAYS, ProgressInfo, secondsPerCard } from "../lib/progress";
+import Mascot from "./Mascot";
 
 interface Props {
   store: Store;
@@ -105,7 +106,8 @@ export default function Dashboard({ store, version, onStart, onLearn, onImport, 
   if (cards.length === 0) {
     return (
       <div className="empty">
-        <h1>Witaj! 👋</h1>
+        <Mascot pose="wave" size={10} />
+        <h1>Witaj!</h1>
         <p className="muted">Nie masz jeszcze żadnych fiszek. Dodaj je po kolei w kreatorze albo zaimportuj plik CSV w formacie <code>pytanie,odpowiedź</code>.</p>
         <div className="start-row">
           <button className="primary big" onClick={onCreate}>✍️ Otwórz kreator</button>

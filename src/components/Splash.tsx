@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { reducedMotion } from "../lib/juice";
+import Mascot from "./Mascot";
 
 /** Co aplikacja jeszcze robi przy starcie (kolejne kroki ekranu ładowania). */
 export type BootStage = "db" | "account" | "sync" | "ready";
@@ -72,6 +73,9 @@ export default function Splash({ stage, leaving, onGone }: Props) {
               {ch}
             </span>
           ))}
+        </div>
+        <div className="splash-kot" aria-hidden="true">
+          <Mascot pose="peek" size={5.5} title="" />
         </div>
         <div className="splash-bar" aria-hidden="true">
           <div className="splash-bar-fill" style={{ transform: `scaleX(${s.progress})` }} />

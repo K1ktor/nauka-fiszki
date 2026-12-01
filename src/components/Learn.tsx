@@ -10,6 +10,7 @@ import Burst from "./Burst";
 import { settle } from "../lib/juice";
 import { sfx, sfxForStars } from "../lib/sounds";
 import RichText from "./RichText";
+import Mascot from "./Mascot";
 
 interface Props {
   store: Store;
@@ -174,11 +175,13 @@ export default function Learn({ store, sel, onChange, onDone, onBack }: Props) {
         {sessionLearned > 0 ? (
           <>
             <Burst burstKey="done" />
-            <h1>Wszystko nauczone! 🎓</h1>
+            <Mascot pose="grad" size={10} />
+            <h1>Wszystko nauczone!</h1>
             <p className="muted">W tej sesji do Powtórki przeszło {sessionLearned} {fiszek(sessionLearned)}{tagNote}. Nie ma już nowych fiszek w Nauce.</p>
           </>
         ) : (
           <>
+            <Mascot pose="happy" size={10} />
             <h1>Brak fiszek do nauki</h1>
             <p className="muted">Wszystkie fiszki{tagNote} są już w Powtórce. Dodaj nowe albo wybierz inne tagi.</p>
           </>
