@@ -312,3 +312,26 @@ describe("synchronizacja kategorii", () => {
     expect(mergeCard(local, old)).toMatchObject({ action: "take", push: true });
   });
 });
+
+describe("pasek postępu kategorii", () => {
+  const T = "2026-12-01";
+  const base = { suspended: false, inPool: false, learnStreak: 0, dueDate: T, stage: "learn" } as const;
+  const c = (o: Partial<import("./db").Card>) => ({ ...base, interval: 0, lastReviewed: null, ...o }) as import("./db").Card;
+
+  it("zielone = opanowane (odstęp 21+ dni), tak jak na ekranie Dziś", async () => {
+    const { catProgress } = await import("./db");
+    const p = catProgress(
+      [
+        c({ stage: "review", interval: 30, lastReviewed: "2026-11-01", dueDate: "2026-12-01" }), // opanowana, dziś Powtórka
+        c({ stage: "review", interval: 21, lastReviewed: "2026-11-20", dueDate: "2026-12-11" }), // opanowana (granica)
+        c({ stage: "review", interval: 5, lastReviewed: "2026-11-28", dueDate: "2026-12-03" }), // w Powtórce, krótki odstęp → w nauce
+        c({ stage: "learn", lastReviewed: "2026-11-30", learnStreak: 1 }), // w nauce
+        c({ inPool: true }), // jeszcze nieoceniana → do nauki
+        c({}), // do nauki
+        c({ suspended: true, stage: "review", interval: 40, lastReviewed: "2026-11-01" }), // wstrzymana – pomijana
+      ],
+      T,
+    );
+    expect(p).toEqual({ done: 2, learning: 2, todo: 2, due: 1 });
+  });
+});

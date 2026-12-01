@@ -76,6 +76,11 @@ export default function Study({ store, tags, sel = ALL, onChange, onDone }: Prop
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onDone();
+        return;
+      }
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if ((e.key === " " || e.key === "Enter") && !revealed) {
         e.preventDefault();
@@ -86,7 +91,7 @@ export default function Study({ store, tags, sel = ALL, onChange, onDone }: Prop
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [revealed, busy, rate]);
+  }, [revealed, busy, rate, onDone]);
 
   if (!queue) return null;
 
@@ -127,8 +132,11 @@ export default function Study({ store, tags, sel = ALL, onChange, onDone }: Prop
 
   return (
     <div className="study">
-      <div className="progress">
-        <div className="progress-bar" style={{ width: `${(index / queue.length) * 100}%` }} />
+      <div className="study-top">
+        <button className="cat-up study-back" onClick={onDone} title="Wróć (Esc)" aria-label="Wróć">←</button>
+        <div className="progress">
+          <div className="progress-bar" style={{ width: `${(index / queue.length) * 100}%` }} />
+        </div>
       </div>
       <div className="study-meta muted">
         <span>Powtórka · {index + 1} / {queue.length}</span>

@@ -4,7 +4,7 @@ import {
   ALL, Category, CategoryRecord, CatSel, childrenOf, clampPriority, DEFAULT_PRIORITY, descendants, ImportPlan, learnOrder,
   normalizeName, normalizeTree, pathString, PLAN_ROOT, PlanRef, selectionMatcher,
 } from "./categories";
-import type { ReviewRow } from "./progress";
+import { isMastered, type ReviewRow } from "./progress";
 import { graceDay } from "./streak";
 import { clampRetention, DEFAULT_RETENTION, replay, SchedulingState, Stars, initialState, review } from "./scheduler";
 import { clampPoolSize, DEFAULT_POOL_SIZE, backToLearn as sendsBackToLearn, dayCompleted, GRADUATION_INTERVAL, learnStep, Stage, STREAK_NEW_MAX } from "./learn";
@@ -101,7 +101,11 @@ export function poolAdditions(cards: Card[], cats: Category[], sel: CatSel, size
   return learn.filter((c) => !c.inPool).sort(learnOrder(cats)).slice(0, size - have).map((c) => c.id);
 }
 
-/** Podział fiszek na nauczone (w Powtórce) / w nauce (zaczęte albo w puli) / do nauki – paski postępu kategorii. */
+/**
+ * Podział fiszek na opanowane / w nauce / do nauki – paski postępu kategorii.
+ * Ta sama definicja co na ekranie Dziś (computeProgress): opanowana = kolejna powtórka za 21+ dni,
+ * w nauce = już oceniana, ale z krótszym odstępem, do nauki = jeszcze ani razu nieoceniana.
+ */
 export interface CatProgress {
   done: number;
   learning: number;
@@ -114,11 +118,10 @@ export function catProgress(cards: Card[], today: DayString): CatProgress {
   const p: CatProgress = { done: 0, learning: 0, todo: 0, due: 0 };
   for (const c of cards) {
     if (c.suspended) continue;
-    if (c.stage === "review") {
-      p.done++;
-      if (c.dueDate <= today) p.due++;
-    } else if (c.inPool || c.lastReviewed !== null || c.learnStreak > 0) p.learning++;
-    else p.todo++;
+    if (c.stage === "review" && c.dueDate <= today) p.due++;
+    if (c.lastReviewed === null) p.todo++;
+    else if (isMastered(c.interval, c.lastReviewed)) p.done++;
+    else p.learning++;
   }
   return p;
 }

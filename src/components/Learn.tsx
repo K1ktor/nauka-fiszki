@@ -146,6 +146,11 @@ export default function Learn({ store, sel, onChange, onDone, onBack }: Props) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onBack();
+        return;
+      }
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if ((e.key === " " || e.key === "Enter") && !revealed) {
         e.preventDefault();
@@ -156,7 +161,7 @@ export default function Learn({ store, sel, onChange, onDone, onBack }: Props) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [revealed, busy, rate]);
+  }, [revealed, busy, rate, onBack]);
 
   if (!queue) return null;
 
@@ -191,8 +196,11 @@ export default function Learn({ store, sel, onChange, onDone, onBack }: Props) {
 
   return (
     <div className="study">
-      <div className="progress" title={`Nauczone ${scope.done} z ${scope.total}${tagNote}`}>
-        <div className="progress-bar learn" style={{ width: `${scope.total ? Math.min(100, (scope.done / scope.total) * 100) : 0}%` }} />
+      <div className="study-top">
+        <button className="cat-up study-back" onClick={onBack} title="Wróć do wyboru kategorii (Esc)" aria-label="Wróć do wyboru kategorii">←</button>
+        <div className="progress" title={`Nauczone ${scope.done} z ${scope.total}${tagNote}`}>
+          <div className="progress-bar learn" style={{ width: `${scope.total ? Math.min(100, (scope.done / scope.total) * 100) : 0}%` }} />
+        </div>
       </div>
       <div className="study-meta muted">
         <span>Nauka{selName ? ` · ${selName}` : ""} · w puli {queue.length}</span>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Store } from "../lib/db";
 import { parseCsv, parseTags } from "../lib/csv";
-import { Category, flatTree, ImportPlan, moveInPlan, newCategoryCount, pathKey, PATH_SEP, PLAN_ROOT, PlanRef, planImport } from "../lib/categories";
+import { Category, flatTree, ImportPlan, moveInPlan, newCategoryCount, pathKey, PLAN_ROOT, PlanRef, planImport } from "../lib/categories";
 import { toDay } from "../lib/dates";
 import { CategorySelect } from "./CategorySelect";
 import { CHATGPT_URL, CLAUDE_URL, copyText, openExternal } from "../lib/external";
@@ -18,37 +18,38 @@ interface Props {
 const PROMPT_MAX_CATEGORIES = 200;
 
 /**
+ * Drzewo kategorii do promptu: same nazwy, poziom = wcięcie (2 spacje), kolejność jak w aplikacji.
+ * Dużo krótsze niż pełne ścieżki w każdym wierszu.
+ */
+export function promptTree(cats: Category[]): string {
+  const flat = flatTree(cats);
+  const lines = flat.slice(0, PROMPT_MAX_CATEGORIES).map(({ cat, depth }) => `${"  ".repeat(depth)}${cat.name}`);
+  if (flat.length > PROMPT_MAX_CATEGORIES) lines.push("…");
+  return lines.join("\n");
+}
+
+/**
  * Prompt dla czatu AI: AI ustawia ścieżkę kategorii (kolejność kategorii = kolejność wierszy, od podstaw)
- * i priorytet każdej fiszki. Dostaje listę istniejących kategorii, żeby dopasować nowe fiszki do drzewa.
+ * i priorytet każdej fiszki. Dostaje drzewo istniejących kategorii, żeby dopasować nowe fiszki.
  */
 export function aiPrompt(cats: Category[]): string {
-  const paths = flatTree(cats).map(({ cat }) => cat).map((c) => {
-    const names: string[] = [];
-    let cur: Category | undefined = c;
-    while (cur) {
-      names.unshift(cur.name);
-      cur = cur.parent === null ? undefined : cats.find((x) => x.uid === cur!.parent);
-    }
-    return names.join(PATH_SEP);
-  });
-  const existing = paths.length === 0 ? "" : `
-Moje istniejące kategorie (w kolejności nauki). Jeśli materiał pasuje do którejś, użyj dokładnie tej ścieżki; nowe kategorie dopisz w odpowiednim miejscu drzewa:
-${paths.slice(0, PROMPT_MAX_CATEGORIES).map((p) => `- ${p}`).join("\n")}${paths.length > PROMPT_MAX_CATEGORIES ? "\n- …" : ""}
+  const existing = cats.length === 0 ? "" : `
+Moje kategorie (drzewo, wcięcie = podkategoria, w kolejności nauki). Gdy materiał pasuje, użyj istniejącej ścieżki (nazwy od góry połączone /); nowe kategorie wstaw w odpowiednie miejsce:
+${promptTree(cats)}
 `;
-  return `Z materiałów, które wkleję poniżej, utwórz fiszki do nauki.
-Zwróć wyłącznie dane CSV – bez komentarzy i bloku kodu. Pierwszy wiersz to dokładnie ten nagłówek:
+  return `Z materiałów poniżej utwórz fiszki. Zwróć tylko CSV, bez komentarzy i bloku kodu. Pierwszy wiersz:
 pytanie,odpowiedź,ścieżka,priorytet,tagi
-Każdy kolejny wiersz to jedna fiszka, np.:
-"Ile to $1/2 + 1/3$?","$5/6$","Matematyka/Ułamki/Dodawanie ułamków","P1",""
+Przykład wiersza:
+"Ile to $1/2 + 1/3$?","$5/6$","Matematyka/Ułamki/Dodawanie","P1",""
 Zasady:
-- każde pole ujmij w cudzysłów, a cudzysłów wewnątrz pola zapisz podwójnie ("")
-- ścieżka to kategoria fiszki od ogólnej do szczegółowej, poziomy oddzielone znakiem / (np. "Matematyka/Algebra liniowa/Macierze"); fiszkę przypisz do najniższego poziomu
-- kolejność kategorii = kolejność nauki: ułóż wiersze tak, żeby kategorie, które trzeba znać wcześniej (podstawy), były w pliku przed tymi, które z nich korzystają
-- priorytet od P1 do P5: P1 = najważniejsze, podstawowe rzeczy, bez których nie da się iść dalej; P3 = zwykłe; P5 = szczegóły i ciekawostki
-- tagi są opcjonalne (przekrojowe, np. "definicja|wzór"); kilka tagów oddziel znakiem |
-- jedno pytanie sprawdza jedną rzecz, odpowiedź jest krótka i konkretna
+- każde pole w cudzysłowie; cudzysłów w polu zapisz jako ""
+- ścieżka: kategoria od ogólnej do szczegółowej, poziomy oddzielone /, fiszka w najniższym poziomie
+- kolejność wierszy = kolejność nauki: podstawy przed tym, co z nich korzysta
+- priorytet P1–P5: P1 podstawy niezbędne dalej, P3 zwykłe, P5 szczegóły i ciekawostki
+- tagi opcjonalne, oddzielone | (np. "definicja|wzór")
+- jedno pytanie = jedna rzecz; odpowiedź krótka i konkretna
 - pisz w języku materiałów
-- wzory i działania matematyczne zapisuj w LaTeX między znakami dolara, np. "$1/2 + 1/3 = 5/6$", "$x^2$", "$\\sqrt{2}$"; ułamek pisz jako a/b, np. "$(a+b)/c$"; zwykły tekst zostaw bez dolarów
+- matematyka w LaTeX między $, np. "$x^2$", "$\\sqrt{2}$"; ułamek jako a/b, np. "$(a+b)/c$"; zwykły tekst bez $
 ${existing}
 Materiały:
 `;
@@ -151,7 +152,10 @@ export default function ImportView({ store, onImported }: Props) {
             </button>
           </div>
         </div>
-        <pre className="example ai-prompt">{prompt}</pre>
+        <details className="ai-prompt-fold">
+          <summary>Pokaż prompt</summary>
+          <pre className="example ai-prompt">{prompt}</pre>
+        </details>
         <div className="ai-foot">
           <button onClick={copyPrompt}>📋 Kopiuj prompt</button>
           <span className="muted small">{aiNote ?? "Przyciski czatów też kopiują prompt. Wynik z czatu wklej w pole poniżej."}</span>

@@ -404,7 +404,10 @@ kbd.plain { margin: 0; background: var(--surface-2); border: 1px solid var(--bor
 .ai-btn { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; padding: 0.5333rem 1rem; }
 .ai-btn:hover { border-color: var(--accent); }
 .ai-logo { width: 1.2rem; height: 1.2rem; flex-shrink: 0; }
-.ai-prompt { white-space: pre-wrap; margin: 0.9333rem 0 0.6667rem; user-select: text; }
+.ai-prompt { white-space: pre-wrap; margin: 0.6rem 0 0; user-select: text; }
+.ai-prompt-fold { margin: 0.9333rem 0 0.6667rem; }
+.ai-prompt-fold > summary { cursor: pointer; width: fit-content; color: var(--muted); font-size: 0.9rem; }
+.ai-prompt-fold > summary:hover { color: var(--text); }
 .ai-foot { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; }
 
 /* Ekran powitalny (pierwsze uruchomienie) */
@@ -725,3 +728,8 @@ button.link.app-version:hover { color: var(--accent); }
   .cat-tile { padding: 0.8rem; min-height: 6rem; }
   .cat-name { font-size: 0.95rem; }
 }
+
+/* Strzałka wstecz w trakcie sesji Nauki/Powtórki – powrót do wyboru kategorii. */
+.study-top { display: flex; align-items: center; gap: 0.8rem; }
+.study-top .progress { flex: 1; }
+.study-back { position: static; flex: none; }
