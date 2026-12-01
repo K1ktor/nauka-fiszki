@@ -9,6 +9,7 @@ import { sfx, sfxForStars } from "../lib/sounds";
 import Burst from "./Burst";
 import { settle } from "../lib/juice";
 import RichText from "./RichText";
+import Mascot from "./Mascot";
 
 /** Krótka chwila na „wyrzucenie” ocenionej fiszki, zanim wjedzie następna. */
 const LEAVE_MS = 260;
@@ -98,7 +99,8 @@ export default function Study({ store, tags, sel = ALL, onChange, onDone }: Prop
   if (queue.length === 0) {
     return (
       <div className="empty">
-        <h1>Brak powtórek na dziś 🎉</h1>
+        <Mascot pose="sleep" size={10} />
+        <h1>Brak powtórek na dziś</h1>
         <p className="muted">Wszystko powtórzone{tags.length ? ` w tagach: ${tags.map((t) => "#" + t).join(", ")}` : sel !== ALL ? " w tej kategorii" : ""}. Nowe fiszki czekają w Nauce.</p>
         <button className="primary" onClick={onDone}>Wróć</button>
       </div>
@@ -110,7 +112,8 @@ export default function Study({ store, tags, sel = ALL, onChange, onDone }: Prop
     return (
       <div className="empty">
         <Burst burstKey="done" />
-        <h1>Powtórka zakończona! 🔥</h1>
+        <Mascot pose="trophy" size={10} />
+        <h1>Powtórka zakończona!</h1>
         <p>Powtórzone fiszki: <b>{ratings.length}</b> · średnia ocena: <b>{avg.toFixed(1)} ★</b></p>
         {backToLearn > 0 && (
           <p className="muted">{backToLearn} {backToLearn === 1 ? "fiszka wróciła" : "fiszek wróciło"} do Nauki (ocena 1★).</p>

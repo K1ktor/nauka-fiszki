@@ -27,3 +27,6 @@
 }
 .splash-label { color: var(--muted); font-size: 0.85rem; min-height: 1.2em; }
 .splash.leaving { pointer-events: none; opacity: 0; }
+/* Kot wyglądający zza paska postępu (Mascot pose="peek"): łapki opierają się o pasek. */
+.splash-kot { margin: 0.2rem 0 -1.95rem; position: relative; z-index: 1; }
+.splash-kot .mascot { margin: 0; }

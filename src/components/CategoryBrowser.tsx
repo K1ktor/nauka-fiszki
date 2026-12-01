@@ -184,6 +184,7 @@ export default function CategoryBrowser({ store, version, mode, level, onLevel, 
   if (cards.length === 0) {
     return (
       <div className="empty">
+        <Mascot pose="box" size={10} />
         <h1>{MODE_NAME[mode]}</h1>
         <p className="muted">Nie masz jeszcze fiszek. Dodaj je w zakładce „Dodaj fiszki”.</p>
       </div>
@@ -210,7 +211,7 @@ export default function CategoryBrowser({ store, version, mode, level, onLevel, 
           {level !== null && (
             <button className="cat-up" onClick={() => onLevel(path[path.length - 2]?.uid ?? null)} title="Poziom wyżej (Esc)" aria-label="Poziom wyżej">←</button>
           )}
-          <Mascot />
+          <Mascot pose="sleep" />
           <h1>Wszystko powtórzone</h1>
           <p className="muted">
             {doneToday > 0

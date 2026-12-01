@@ -20,12 +20,12 @@
   /* Paski postępu: fiolet (w Nauce / w Powtórce) i ciemny fiolet (w Powtórce w trybie swobodnym). */
   --violet: #a78bfa;
   --violet-deep: #6d28d9;
-  /* Kot – maskotka (src/components/Mascot.tsx). */
-  --cat-fur: #f4a259;
-  --cat-fur-dark: #d97d33;
-  --cat-belly: #fff4e6;
-  --cat-line: #3a2a1e;
-  --cat-ear: #f6b4ad;
+  /* Kot – maskotka (src/components/Mascot.tsx), paleta z concept artu – taka sama w obu motywach. */
+  --kot-fur: #1c1b1f;
+  --kot-edge: #3a353f;
+  --kot-violet: #8b75ff;
+  --kot-violet-dark: #6f58f0;
+  --kot-eye: #f5f5f5;
   --radius: 14px;
   font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   /* Rozmiar bazowy rośnie z szerokością okna: 15px do ~1440px, do 21px na 4K. */
@@ -53,9 +53,6 @@
     --heat-4: #a8a3ff;
     --violet: #b79cff;
     --violet-deep: #7c3aed;
-    --cat-fur: #eb9a52;
-    --cat-fur-dark: #c9722e;
-    --cat-belly: #fbe9d6;
   
   }
 }
@@ -77,9 +74,6 @@
     --heat-4: #a8a3ff;
     --violet: #b79cff;
     --violet-deep: #7c3aed;
-    --cat-fur: #eb9a52;
-    --cat-fur-dark: #c9722e;
-    --cat-belly: #fbe9d6;
   
 }
 
@@ -772,22 +766,31 @@ button.link.app-version:hover { color: var(--accent); }
 .practice-opts .star-filter { margin-bottom: 0; }
 
 /* Kot */
-.mascot { display: block; max-width: 100%; overflow: visible; }
-.mascot .cat-shadow { fill: var(--text); opacity: 0.08; }
-.mascot .cat-fur, .mascot .cat-tail-fur { fill: var(--cat-fur); }
-.mascot .cat-tail-fur, .mascot .cat-tail-tip { fill: none; stroke-width: 15; stroke-linecap: round; }
-.mascot .cat-tail-fur { stroke: var(--cat-fur); }
-.mascot .cat-tail-tip { stroke: var(--cat-fur-dark); }
-.mascot .cat-belly, .mascot .cat-paw { fill: var(--cat-belly); }
-.mascot .cat-ear { fill: var(--cat-ear); }
-.mascot .cat-stripe { fill: none; stroke: var(--cat-fur-dark); stroke-width: 4; stroke-linecap: round; }
-.mascot .cat-stripe.thin { stroke-width: 3; }
-.mascot .cat-line { fill: none; stroke: var(--cat-line); stroke-width: 3.6; stroke-linecap: round; }
-.mascot .cat-line.thin { stroke-width: 2.4; }
-.mascot .cat-whisker { stroke: var(--cat-line); stroke-width: 1.8; stroke-linecap: round; opacity: 0.45; }
-.mascot .cat-blush { fill: #f2836b; opacity: 0.45; }
-.mascot .cat-nose { fill: #e0675c; }
-.mascot .cat-card { fill: var(--surface); stroke: var(--border); stroke-width: 2; }
-.mascot .cat-card.back { fill: var(--surface-2); }
-.mascot .cat-check { fill: none; stroke: var(--ok); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
-.mascot .cat-sparkles { fill: var(--accent); }
+.mascot { display: block; max-width: 100%; overflow: visible; margin: 0 auto; }
+.mascot .kot-shadow { fill: var(--text); opacity: 0.1; }
+.mascot .kot-fur, .mascot .kot-paw, .mascot .kot-paw-front { fill: var(--kot-fur); stroke: var(--kot-edge); stroke-width: 3.5; stroke-linejoin: round; }
+.mascot .kot-paw { fill: var(--kot-edge); }
+.mascot .kot-edge-line { fill: none; stroke: var(--kot-edge); stroke-width: 3; stroke-linecap: round; }
+.mascot .kot-tail-edge, .mascot .kot-limb-edge { fill: none; stroke: var(--kot-edge); stroke-width: 19; stroke-linecap: round; }
+.mascot .kot-tail-fur, .mascot .kot-limb-fur { fill: none; stroke: var(--kot-fur); stroke-width: 12; stroke-linecap: round; }
+.mascot .kot-violet { fill: var(--kot-violet); }
+.mascot .kot-violet-dark { fill: var(--kot-violet-dark); }
+.mascot .kot-fringe { stroke: var(--kot-violet-dark); stroke-width: 2.6; stroke-linecap: round; }
+.mascot .kot-eye { fill: var(--kot-fur); stroke: var(--kot-eye); stroke-width: 4.5; }
+.mascot .kot-eye-line { fill: none; stroke: var(--kot-eye); stroke-width: 4.5; stroke-linecap: round; }
+.mascot .kot-nose { fill: #6e6475; stroke: #6e6475; stroke-width: 2; stroke-linejoin: round; }
+.mascot .kot-whisker { stroke: #6e6475; stroke-width: 2.2; stroke-linecap: round; }
+.mascot .kot-marks, .mascot .kot-sparkles { fill: var(--kot-violet); stroke: var(--kot-violet); stroke-width: 3.5; stroke-linecap: round; }
+.mascot .kot-sparkles { stroke: none; }
+.mascot .kot-zzz { fill: var(--kot-violet); font-weight: 800; font-family: inherit; }
+.mascot .kot-handle { fill: none; stroke: var(--kot-violet-dark); stroke-width: 5; stroke-linecap: round; }
+.mascot .kot-star { fill: var(--kot-eye); opacity: 0.9; }
+.mascot .kot-cap-top { fill: #2a2630; stroke: var(--kot-edge); stroke-width: 3; stroke-linejoin: round; }
+.mascot .kot-cap-base { fill: var(--kot-fur); stroke: var(--kot-edge); stroke-width: 3; stroke-linejoin: round; }
+.mascot .kot-tassel { fill: none; stroke: var(--kot-violet); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.mascot .kot-spine { stroke: var(--kot-violet-dark); stroke-width: 3; }
+.mascot .kot-page-line { stroke: #ffffff; opacity: 0.45; stroke-width: 2; stroke-linecap: round; }
+.mascot .kot-box { fill: #5b5367; stroke: #6b6377; stroke-width: 3; stroke-linejoin: round; }
+.mascot .kot-box-back { fill: #403a4a; }
+.mascot .kot-box-flap { fill: #4d4658; stroke: #6b6377; stroke-width: 3; stroke-linejoin: round; }
+.empty .mascot { margin-bottom: 0.6rem; }
