@@ -33,14 +33,19 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - uses: android-actions/setup-android@v3
-
+      # Android SDK i NDK są już na obrazie ubuntu-latest (ANDROID_HOME, ANDROID_NDK_LATEST_HOME).
       - name: Android NDK
         run: |
-          NDK=$(sdkmanager --list 2>/dev/null | grep -oE 'ndk;[0-9]+\.[0-9]+\.[0-9]+' | sort -uV | tail -1)
-          echo "Instaluję $NDK"
-          sdkmanager --install "$NDK" > /dev/null
-          echo "NDK_HOME=$ANDROID_HOME/${NDK/;//}" >> "$GITHUB_ENV"
+          if [ -n "$ANDROID_NDK_LATEST_HOME" ] && [ -d "$ANDROID_NDK_LATEST_HOME" ]; then
+            NDK_DIR="$ANDROID_NDK_LATEST_HOME"
+          else
+            SDKM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+            NDK=$("$SDKM" --list 2>/dev/null | grep -oE 'ndk;[0-9]+\.[0-9]+\.[0-9]+' | sort -uV | tail -1)
+            yes | "$SDKM" --install "$NDK" > /dev/null
+            NDK_DIR="$ANDROID_HOME/${NDK/;//}"
+          fi
+          echo "NDK: $NDK_DIR"
+          echo "NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
 
       - uses: dtolnay/rust-toolchain@stable
         with:
