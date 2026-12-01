@@ -15,11 +15,18 @@ import Practice from "./components/Practice";
 import Updater from "./components/Updater";
 import Onboarding from "./components/Onboarding";
 import AccountBox from "./components/AccountBox";
-import Splash, { BootStage } from "./components/Splash";
 import { Account, watchAccount } from "./lib/auth";
 import { applyTheme, loadTheme, Theme } from "./lib/theme";
 import { useCloudSync } from "./lib/useCloudSync";
 import { setSoundsEnabled, sfx, soundsEnabled } from "./lib/sounds";
+import Splash, { BootStage } from "./components/Splash";
+
+/** Ekran ładowania widać co najmniej tyle, żeby animacja logo nie mignęła. */
+const SPLASH_MIN_MS = 1100;
+/** Dłużej nie czekamy na pierwszą synchronizację (np. brak internetu) – dokończy się w tle. */
+const SPLASH_SYNC_MAX_MS = 5000;
+/** Ostateczny limit czekania na konto i synchronizację od uruchomienia. */
+const SPLASH_MAX_MS = 9000;
 
 const THEMES: { id: Theme; icon: string; label: string }[] = [
   { id: "system", icon: "🖥", label: "Motyw systemowy" },
@@ -28,13 +35,6 @@ const THEMES: { id: Theme; icon: string; label: string }[] = [
 ];
 
 export type View = "dashboard" | "learn" | "study" | "learn-setup" | "learn-session" | "practice-setup" | "practice" | "cards" | "import";
-
-/** Ekran ładowania widać co najmniej tyle, żeby animacja logo nie mignęła. */
-const SPLASH_MIN_MS = 1100;
-/** Dłużej nie czekamy na pierwszą synchronizację (np. brak internetu) – dokończy się w tle. */
-const SPLASH_SYNC_MAX_MS = 5000;
-/** Ostateczny limit czekania na konto i synchronizację od uruchomienia. */
-const SPLASH_MAX_MS = 9000;
 
 const NAV: { id: View; label: string }[] = [
   { id: "dashboard", label: "Dziś" },
