@@ -7,8 +7,7 @@
 //! 3. Google przekierowuje przeglądarkę z powrotem na 127.0.0.1 z jednorazowym kodem,
 //! 4. kod jest wymieniany na `id_token`, który front przekazuje do Firebase (signInWithCredential).
 //!
-//! Na Androidzie działa to tak samo: Chrome w telefonie łączy się z 127.0.0.1, czyli z serwerem tej
-//! aplikacji na tym samym urządzeniu. Strona „Zalogowano” ma wtedy przycisk powrotu do aplikacji.
+//! Na Androidzie logowanie odbywa się inaczej – systemowym okienkiem Google (moduł `android` niżej).
 
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use sha2::{Digest, Sha256};
@@ -213,9 +212,73 @@ impl Drop for RunningGuard {
     }
 }
 
+/// Klient OAuth „internetowy” projektu Firebase fiszki-baac1. Na Androidzie systemowe okienko logowania
+/// wydaje id_token dla tego klienta (aplikację rozpoznaje osobny klient typu Android: pakiet + SHA-1 klucza).
+#[cfg(target_os = "android")]
+const WEB_CLIENT_ID: &str = "523469827085-78008ha8afq1tpmsvuidpad7m6tvn5ag.apps.googleusercontent.com";
+
+/// Android: logowanie systemowym okienkiem Google (Credential Manager, GoogleSignInPlugin.kt).
+/// Przeglądarka nie wchodzi w grę – Android usypia aplikację w tle i nikt nie odbiera powrotu z Google.
+#[cfg(target_os = "android")]
+pub mod android {
+    use serde::{Deserialize, Serialize};
+    use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
+    use tauri::{Manager, Runtime};
+
+    pub struct GoogleSignIn<R: Runtime>(PluginHandle<R>);
+
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct SignInArgs<'a> {
+        client_id: &'a str,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct SignInResponse {
+        id_token: String,
+    }
+
+    pub fn init<R: Runtime>() -> TauriPlugin<R> {
+        Builder::new("google-signin")
+            .setup(|app, api| {
+                let handle = api.register_android_plugin("pl.fiszki.nauka", "GoogleSignInPlugin")?;
+                app.manage(GoogleSignIn(handle));
+                Ok(())
+            })
+            .build()
+    }
+
+    pub async fn sign_in(app: tauri::AppHandle) -> Result<String, String> {
+        tauri::async_runtime::spawn_blocking(move || {
+            let plugin = app.state::<GoogleSignIn<tauri::Wry>>();
+            plugin
+                .0
+                .run_mobile_plugin::<SignInResponse>("signIn", SignInArgs { client_id: super::WEB_CLIENT_ID })
+                .map(|r| r.id_token)
+                .map_err(|e| match e {
+                    tauri::plugin::mobile::PluginInvokeError::InvokeRejected(r) => {
+                        r.message.unwrap_or_else(|| "Logowanie Google nie powiodło się.".into())
+                    }
+                    other => format!("Logowanie Google nie powiodło się: {other}"),
+                })
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+}
+
 /// Pełne logowanie: otwiera przeglądarkę i zwraca `id_token` Google (albo błąd „cancelled”).
 #[tauri::command]
 pub async fn google_sign_in(app: tauri::AppHandle) -> Result<String, String> {
+    #[cfg(target_os = "android")]
+    return android::sign_in(app).await;
+    #[cfg(not(target_os = "android"))]
+    browser_sign_in(app).await
+}
+
+#[cfg_attr(target_os = "android", allow(dead_code))]
+async fn browser_sign_in(app: tauri::AppHandle) -> Result<String, String> {
     let Some(secret) = CLIENT_SECRET.filter(|s| !s.is_empty()) else {
         return Err("Ta wersja aplikacji została zbudowana bez klucza logowania Google (GOOGLE_CLIENT_SECRET).".into());
     };

@@ -19,3 +19,6 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# Wtyczka logowania Google jest wyszukiwana z Rusta po nazwie klasy (JNI) – R8 nie może jej usunąć ani przemianować.
+-keep class pl.fiszki.nauka.GoogleSignInPlugin { *; }
+-keep class pl.fiszki.nauka.SignInArgs { *; }

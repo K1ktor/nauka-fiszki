@@ -77,6 +77,10 @@ pub fn run() {
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_opener::init()).plugin(tauri_plugin_fs::init());
 
+    // Logowanie Google systemowym okienkiem Androida.
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(auth::android::init());
+
     // Automatyczne aktualizacje z GitHub Releases (tylko desktop).
     #[cfg(desktop)]
     let builder = builder

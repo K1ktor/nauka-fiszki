@@ -201,8 +201,9 @@ Ta sama aplikacja działa na telefonie (Tauri 2, projekt Android w `src-tauri/ge
   (Android zapyta o zgodę na instalowanie aplikacji spoza Sklepu Play).
 - **Aktualizacje:** aplikacja sprawdza przy starcie najnowsze wydanie i proponuje pobranie nowego APK. Instalacja „na wierzch”
   zachowuje fiszki – pod warunkiem, że każda wersja jest podpisana tym samym kluczem.
-- **Logowanie Google:** tak samo jak na komputerze – strona Google otwiera się w przeglądarce telefonu, a po zalogowaniu
-  przycisk „Wróć do Fiszek” przenosi z powrotem do aplikacji.
+- **Logowanie Google:** systemowe okienko Androida (Credential Manager, `GoogleSignInPlugin.kt`) zwraca id_token dla
+  klienta internetowego Firebase. W Google Cloud jest klient OAuth typu Android (pakiet `pl.fiszki.nauka` + SHA-1 klucza podpisu).
+  Przeglądarka nie działa: Android usypia aplikację w tle i nikt nie odbiera powrotu z Google.
 - **Układ:** na wąskim ekranie zakładki są na dolnym pasku, a konto, motyw i dźwięki pod przyciskiem ☰ w prawym górnym rogu.
 - **Budowanie:** workflow `.github/workflows/android.yml` (przy każdym PR – APK w „Artifacts”; przy wydaniu – dołączany do wydania).
   Lokalnie: Android Studio + NDK, `npm run tauri android build -- --apk`.
