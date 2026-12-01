@@ -25,7 +25,8 @@ export interface ReviewRow {
   stars: Stars;
 }
 
-const isMastered = (interval: number, lastReviewed: DayString | null) =>
+/** Ta sama definicja „opanowanej” fiszki dla ekranu Dziś i pasków kategorii. */
+export const isMastered = (interval: number, lastReviewed: DayString | null) =>
   lastReviewed !== null && interval >= MASTERED_DAYS;
 
 /** Podział fiszek na opanowane / w nauce / nowe oraz przyrost opanowanych w ostatnim tygodniu. */

@@ -2,6 +2,7 @@ import { ReactNode, useEffect, useMemo, useState } from "react";
 import { Card, catProgress, CatProgress, learnCards, reviewQueue, Store } from "../lib/db";
 import { ALL, Category, CatSel, childrenOf, pathOf, selectionMatcher, UNCATEGORIZED, UNCATEGORIZED_NAME } from "../lib/categories";
 import { toDay } from "../lib/dates";
+import { MASTERED_DAYS } from "../lib/progress";
 
 interface Props {
   store: Store;
@@ -35,7 +36,7 @@ export function plural(n: number, one: string, few: string, many: string): strin
 
 /**
  * Nauka / Powtórka: wybór kategorii jak w szkicu – „Czego chcesz się uczyć?”, przycisk „Wszystko”, kreska
- * i kafelki kategorii z paskiem postępu (nauczone / w nauce / do nauki). Kliknięcie kafelka z podkategoriami
+ * i kafelki kategorii z paskiem postępu (opanowane / w nauce / do nauki). Kliknięcie kafelka z podkategoriami
  * schodzi poziom niżej, kafelek bez podkategorii od razu zaczyna sesję.
  */
 export default function CategoryBrowser({ store, version, mode, level, onLevel, onStart, children, onManage }: Props) {
@@ -156,7 +157,7 @@ export default function CategoryBrowser({ store, version, mode, level, onLevel, 
                 <span className="cat-meta muted small">
                   {t.count > 0 ? unit(t.count) : learn ? "nauczone ✓" : "nic na dziś"}
                   {" · "}
-                  {t.progress.done}/{t.progress.done + t.progress.learning + t.progress.todo} {learn ? "nauczone" : "w Powtórce"}
+                  {t.progress.done}/{t.progress.done + t.progress.learning + t.progress.todo} opanowane
                 </span>
               </button>
             );
@@ -172,7 +173,7 @@ export default function CategoryBrowser({ store, version, mode, level, onLevel, 
       )}
 
       <div className="cat-legend muted small">
-        <span><i className="m-dot m-mastered" />nauczone</span>
+        <span title={`Kolejna powtórka za ${MASTERED_DAYS}+ dni – tak jak na ekranie Dziś`}><i className="m-dot m-mastered" />opanowane ({MASTERED_DAYS}+ dni)</span>
         <span><i className="m-dot m-learning" />w nauce</span>
         <span><i className="m-dot m-new" />do nauki</span>
         {learn && tiles.length > 1 && <span className="cat-order-note">Kategorie są w kolejności nauki: najpierw wcześniejsze, w środku wg priorytetu (P1 najpierw).</span>}
@@ -186,7 +187,7 @@ export default function CategoryBrowser({ store, version, mode, level, onLevel, 
 export function ProgressBar({ p }: { p: CatProgress }) {
   const total = p.done + p.learning + p.todo;
   return (
-    <span className="cat-bar" title={`nauczone ${p.done} · w nauce ${p.learning} · do nauki ${p.todo}`} aria-label={`nauczone ${p.done} z ${total}`}>
+    <span className="cat-bar" title={`opanowane ${p.done} · w nauce ${p.learning} · do nauki ${p.todo}`} aria-label={`opanowane ${p.done} z ${total}`}>
       {total > 0 && (
         <>
           {p.done > 0 && <i className="m-mastered" style={{ flex: p.done }} />}
