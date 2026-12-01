@@ -209,3 +209,36 @@
   .row-check:checked { animation: chip-on 0.3s var(--spring); }
   .bulkbar { transition: background-color 0.2s, border-color 0.2s; }
 }
+
+/* ---------- Ekran ładowania przy starcie (Splash.tsx, układ w splash.css) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .splash-tile { transform-origin: 60px 60px; animation: splash-pop 0.7s var(--spring) both; }
+  @keyframes splash-pop { from { opacity: 0; transform: scale(0.4) rotate(-12deg); } }
+  .splash-shine { animation: splash-shine 2.6s 0.9s ease-in-out infinite; }
+  @keyframes splash-shine { 0% { transform: rotate(25deg) translateX(0); } 45%, 100% { transform: rotate(25deg) translateX(210px); } }
+
+  .splash-card.back { animation: splash-back 0.6s 0.2s var(--spring) both, splash-float 3s 1s ease-in-out infinite; }
+  @keyframes splash-back { from { opacity: 0; transform: translate(24px, -10px) rotate(8deg); } }
+  .splash-card.front { animation: splash-front 0.6s 0.32s var(--spring) both, splash-float 3s 1.4s ease-in-out infinite reverse; }
+  @keyframes splash-front { from { opacity: 0; transform: translate(-20px, 26px) rotate(-8deg); } }
+  @keyframes splash-float { 50% { transform: translateY(-2.5px); } }
+
+  .splash-star { transform-box: fill-box; transform-origin: 50% 55%; animation: splash-star 0.7s 0.55s var(--spring) both, splash-twinkle 1.8s 1.4s ease-in-out infinite; }
+  @keyframes splash-star { from { opacity: 0; transform: scale(0) rotate(-120deg); } }
+  @keyframes splash-twinkle { 50% { transform: scale(1.14) rotate(10deg); } }
+
+  .splash-glow { animation: splash-glow 2.4s ease-in-out infinite; }
+  @keyframes splash-glow { 50% { transform: translate(-50%, -50%) scale(1.12); opacity: 0.7; } }
+
+  .splash-name span { animation: splash-letter 0.5s var(--spring) both; }
+  @keyframes splash-letter { from { opacity: 0; transform: translateY(0.6em) scale(0.8); } }
+
+  .splash-bar { animation: rise-in 0.4s 0.6s var(--out) both; }
+  .splash-bar-fill { transition: transform 0.6s var(--out); background-size: 200% 100%; animation: splash-stripe 1.4s linear infinite; }
+  @keyframes splash-stripe { to { background-position: -200% 0; } }
+  .splash-label { animation: splash-label 0.35s var(--out) both; }
+  @keyframes splash-label { from { opacity: 0; transform: translateY(0.35rem); } }
+
+  .splash.leaving { opacity: 0; transition: opacity 0.5s 0.05s var(--out); }
+  .splash.leaving .splash-inner { transform: scale(1.08); filter: blur(4px); transition: transform 0.55s var(--out), filter 0.55s; }
+}
