@@ -6,8 +6,11 @@ import { GRACE_HOUR, streakAt, StreakInfo } from "../lib/streak";
 import EasterEgg from "./EasterEgg";
 import { useCountUp } from "../lib/juice";
 
-/** Szansa, że postać z easter egga pojawi się przy wejściu na ekran „Dziś”. */
-const EGG_CHANCE = 0.1;
+/**
+ * Szansa, że postać z easter egga pojawi się przy wejściu na ekran „Dziś”.
+ * 0 = wyłączony (od 0.14.0, na życzenie Wiktora). Kod i pliki w src/assets/easter-egg zostają – żeby włączyć, wpisz np. 0.1.
+ */
+const EGG_CHANCE: number = 0;
 import { computeProgress, formatEta, lastWeeks, MASTERED_DAYS, ProgressInfo, secondsPerCard } from "../lib/progress";
 
 interface Props {
