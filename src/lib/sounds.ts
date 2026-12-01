@@ -1,7 +1,7 @@
 /**
  * Dźwięki interfejsu. Pliki leżą w `src/assets/dzwieki/` jako `<akcja>-<n>.mp3` (albo .ogg/.wav);
- * przy każdym odtworzeniu losowany jest jeden wariant danej akcji (bez powtórzenia poprzedniego).
- * Żeby podmienić dźwięk, wrzuć plik pod tą samą nazwą. Można też dodać więcej wariantów (-4, -5…).
+ * Obecnie każda akcja ma jeden dźwięk (`-1`). Gdyby było ich więcej, przy każdym odtworzeniu
+ * losowany jest jeden wariant (bez powtórzenia poprzedniego). Żeby podmienić dźwięk, wrzuć plik pod tą samą nazwą.
  */
 
 export type Sfx =
