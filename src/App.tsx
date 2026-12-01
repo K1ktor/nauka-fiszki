@@ -70,6 +70,7 @@ export default function App() {
   // Poziom drzewa kategorii w Nauce i Powtórce (zostaje po powrocie z sesji).
   const [learnLevel, setLearnLevel] = useState<string | null>(null);
   const [reviewLevel, setReviewLevel] = useState<string | null>(null);
+  const [practiceLevel, setPracticeLevel] = useState<string | null>(null);
   const [manageCats, setManageCats] = useState(false);
   const [practice, setPractice] = useState<{ tags: string[]; sel: CatSel; shuffle: boolean; stars: StarFilter }>({ tags: [], sel: ALL, shuffle: true, stars: NO_STAR_FILTER });
   // Licznik zmian – odświeża widoki po imporcie/ocenie.
@@ -243,6 +244,9 @@ export default function App() {
         {view === "practice-setup" && (
           <PracticeSetup
             store={store}
+            version={version}
+            level={practiceLevel}
+            onLevel={setPracticeLevel}
             onStart={(tags, shuffle, stars, sel) => {
               setPractice({ tags, sel, shuffle, stars });
               setView("practice");

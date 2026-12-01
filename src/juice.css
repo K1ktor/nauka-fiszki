@@ -242,3 +242,19 @@
   .splash.leaving { opacity: 0; transition: opacity 0.5s 0.05s var(--out); }
   .splash.leaving .splash-inner { transform: scale(1.08); filter: blur(4px); transition: transform 0.55s var(--out), filter 0.55s; }
 }
+
+/* Kot „Wszystko powtórzone” (src/components/Mascot.tsx): wejście, machanie ogonem, iskierki. */
+@media (prefers-reduced-motion: no-preference) {
+  .all-done .mascot { animation: cat-in 0.6s var(--spring) both; }
+  .mascot .cat-tail { transform-origin: 150px 162px; transform-box: view-box; animation: cat-tail 2.6s ease-in-out infinite; }
+  .mascot .cat-head { transform-origin: 112px 110px; transform-box: view-box; animation: cat-head 5s ease-in-out infinite; }
+  .mascot .cat-sparkles path { transform-box: fill-box; transform-origin: center; animation: cat-spark 2.2s ease-in-out infinite; }
+  .mascot .cat-sparkles path:nth-child(2) { animation-delay: 0.7s; }
+  .mascot .cat-sparkles path:nth-child(3) { animation-delay: 1.4s; }
+  .all-done h1, .all-done p { animation: splash-label 0.5s 0.25s var(--out) both; }
+
+  @keyframes cat-in { from { opacity: 0; transform: translateY(1rem) scale(0.9); } }
+  @keyframes cat-tail { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-9deg); } }
+  @keyframes cat-head { 0%, 70%, 100% { transform: rotate(0deg); } 80% { transform: rotate(-4deg); } 90% { transform: rotate(2deg); } }
+  @keyframes cat-spark { 0%, 100% { opacity: 0.25; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1.1); } }
+}
