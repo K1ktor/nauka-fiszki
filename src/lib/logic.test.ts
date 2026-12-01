@@ -5,7 +5,7 @@ import { initialState, nextInterval, replay, retrievability, review, SchedulingS
 import { computeStreak, graceDay, streakAt } from "./streak";
 import { computeProgress, formatEta, lastWeeks, secondsPerCard } from "./progress";
 import { poolAdditions, Store } from "./db";
-import { backToLearn, breakAt, dayCompleted, GRADUATION_INTERVAL, insertRandom, learnStep, requeue, streakNewTarget } from "./learn";
+import { backToLearn, dayCompleted, GRADUATION_INTERVAL, insertRandom, learnStep, requeue } from "./learn";
 import { sqlJsDriver } from "./drivers";
 
 const T = "2026-11-17";
@@ -190,16 +190,14 @@ describe("baza danych", () => {
     expect((await store.listTags(T)).map((t) => t.name)).toEqual(["y"]);
   });
 
-  it("ustawienia: limit nowych, wielkość puli", async () => {
+  it("ustawienia: wielkość puli (bez dziennego limitu nowych)", async () => {
     const store = new Store(await sqlJsDriver());
     await store.init();
-    expect(await store.getSettings()).toEqual({ retention: 0.9, newPerDay: null, typeAnswer: false, poolSize: 20 });
-    await store.saveSettings({ newPerDay: 2, typeAnswer: true, retention: 0.85, poolSize: 3 });
-    expect(await store.getSettings()).toEqual({ retention: 0.85, newPerDay: 2, typeAnswer: true, poolSize: 5 });
+    expect(await store.getSettings()).toEqual({ retention: 0.9, typeAnswer: false, poolSize: 20 });
+    await store.saveSettings({ typeAnswer: true, retention: 0.85, poolSize: 3 });
+    expect(await store.getSettings()).toEqual({ retention: 0.85, typeAnswer: true, poolSize: 5 });
     await store.saveSettings({ retention: 5, poolSize: 1000 });
     expect(await store.getSettings()).toMatchObject({ retention: 0.99, poolSize: 100 });
-    await store.saveSettings({ newPerDay: null });
-    expect((await store.getSettings()).newPerDay).toBeNull();
   });
 
   it("migracja z SM-2: odtworzenie historii, terminy nie są przyspieszane", async () => {
@@ -256,16 +254,19 @@ describe("wpisywanie odpowiedzi", () => {
 });
 
 describe("eksport CSV", () => {
-  it("eksport → import daje te same fiszki", async () => {
+  it("eksport → import daje te same fiszki (stary format pytanie,odpowiedź,tagi też działa)", async () => {
     const { toCsv } = await import("./csv");
+    const base = { path: "", priority: 3, stage: "learn" as const, learnStreak: 0, stability: null, difficulty: null, dueDate: T, lastReviewed: null, repetitions: 0, lapses: 0 };
     const cards = [
-      { question: 'Co to "ATP"?', answer: "Nośnik energii, w komórce", tags: ["biologia", "komórka"] },
-      { question: "Wiersz\ndrugi", answer: "a;b", tags: [] },
-      { question: "2+2", answer: "4", tags: ["matma"] },
+      { ...base, question: 'Co to "ATP"?', answer: "Nośnik energii, w komórce", tags: ["biologia", "komórka"] },
+      { ...base, question: "Wiersz\ndrugi", answer: "a;b", tags: [] },
+      { ...base, question: "2+2", answer: "4", tags: ["matma"] },
     ];
     const csv = toCsv(cards);
-    expect(csv.startsWith("﻿pytanie,odpowiedź,tagi\r\n")).toBe(true);
-    expect(parseCsv(csv).cards).toEqual(cards);
+    expect(csv.startsWith("\uFEFFpytanie,odpowiedź,ścieżka,priorytet,tagi,termin,stabilność,trudność,ostatnia_powtórka,powtórki,pomyłki,etap\r\n")).toBe(true);
+    expect(parseCsv(csv).cards).toEqual(cards.map((c) => ({ question: c.question, answer: c.answer, tags: c.tags, priority: 3 })));
+    // Plik z wersji sprzed 0.13.0.
+    expect(parseCsv("\uFEFFpytanie,odpowiedź,tagi\r\npies,dog,angielski\r\n").cards).toEqual([{ question: "pies", answer: "dog", tags: ["angielski"] }]);
   });
 });
 
@@ -399,38 +400,39 @@ describe("tryb Nauka", () => {
     expect(insertRandom([], 9)).toEqual([9]);
   });
 
-  it("seria dnia i okienko „pora odpocząć”", () => {
-    expect(streakNewTarget(null)).toBe(10);
-    expect(streakNewTarget(20)).toBe(10);
-    expect(streakNewTarget(5)).toBe(5);
+  it("seria dnia", () => {
     expect(dayCompleted({ reviewsDone: 3, reviewsLeft: 0, learned: 0, target: 10 })).toBe(true);
     expect(dayCompleted({ reviewsDone: 3, reviewsLeft: 1, learned: 0, target: 10 })).toBe(false);
     expect(dayCompleted({ reviewsDone: 0, reviewsLeft: 0, learned: 0, target: 10 })).toBe(false); // nic nie zrobiono
     expect(dayCompleted({ reviewsDone: 0, reviewsLeft: 5, learned: 10, target: 10 })).toBe(true);
-    expect(breakAt(null)).toBeNull();
-    expect(breakAt(20)).toBe(20);
-    expect(breakAt(20, 20)).toBe(30);
-    expect(breakAt(20, 31)).toBe(41);
   });
 
-  it("pula: dopełnianie do rozmiaru tylko fiszkami z Nauki i z wybranych tagów", async () => {
+  it("pula: dopełnianie do rozmiaru fiszkami z Nauki z wybranej kategorii, w kolejności kategorii i priorytetu", async () => {
     const store = new Store(await sqlJsDriver());
     await store.init();
-    const csv = Array.from({ length: 30 }, (_, i) => `Q${i},A${i},${i < 10 ? "a" : "b"}`).join("\n");
-    await store.addCards(parseCsv(csv).cards, [], T);
+    const a = await store.createCategory("A");
+    const b = await store.createCategory("B");
+    const a2 = await store.createCategory("A2", a);
+    const a1 = await store.createCategory("A1", a, 0); // przed A2
+    // 10 fiszek w A1 (priorytet malejąco co do ważności: P5..), 10 w A2, 10 w B.
+    for (const [cat, prefix] of [[a1, "x"], [a2, "y"], [b, "z"]] as const) {
+      for (let i = 0; i < 10; i++) await store.addCards([{ question: `${prefix}${i}`, answer: "A", tags: [] }], [], T, { category: cat, priority: 5 - (i % 5) });
+    }
     await store.saveSettings({ poolSize: 5 });
 
-    const a = await store.learnPool(["a"]);
-    expect(a).toHaveLength(5);
-    expect(a.every((c) => c.tags.includes("a") && c.inPool)).toBe(true);
+    const inA = await store.learnPool(a);
+    expect(inA).toHaveLength(5);
+    // A1 jest pierwsza w kolejności nauki, w niej najpierw P1.
+    expect(inA.every((c) => c.category === a1 && c.inPool)).toBe(true);
+    expect(inA.map((c) => c.priority).sort()).toEqual([1, 1, 2, 2, 3]);
     // Pula zapisuje się: ponowne otwarcie daje te same fiszki.
-    expect((await store.learnPool(["a"])).map((c) => c.id).sort()).toEqual(a.map((c) => c.id).sort());
-    // Inne tagi = osobne 5 fiszek; „wszystkie” widzi już 10 z puli.
-    expect(await store.learnPool(["b"])).toHaveLength(5);
+    expect((await store.learnPool(a)).map((c) => c.id).sort()).toEqual(inA.map((c) => c.id).sort());
+    // Inna kategoria = osobne 5 fiszek; „wszystko” widzi już 10 z puli.
+    expect((await store.learnPool(b)).every((c) => c.category === b)).toBe(true);
     expect(await store.learnPool()).toHaveLength(10);
 
     // Nauczona fiszka opuszcza pulę, wchodzi kolejna.
-    const first = a[0];
+    const first = inA[0];
     for (const s of [4, 5] as Stars[]) await store.rateLearn({ ...first, learnStreak: s === 4 ? 0 : 1 }, s, T);
     let c = (await store.listCards()).find((k) => k.id === first.id)!;
     expect(c.learnStreak).toBe(2);
@@ -438,15 +440,19 @@ describe("tryb Nauka", () => {
     expect(await store.rateLearn(c, 5, T)).toEqual({ streak: 3, graduated: true });
     c = (await store.listCards()).find((k) => k.id === first.id)!;
     expect(c).toMatchObject({ stage: "review", inPool: false, dueDate: addDays(T, 1), learnStreak: 0 });
-    const a2 = await store.learnPool(["a"]);
-    expect(a2).toHaveLength(5);
-    expect(a2.map((k) => k.id)).not.toContain(first.id);
+    const again = await store.learnPool(a);
+    expect(again).toHaveLength(5);
+    expect(again.map((k) => k.id)).not.toContain(first.id);
     expect(await store.learnedToday(T)).toBe(1);
 
     // poolAdditions: nic, gdy pula pełna; brak kandydatów = brak dopisanych.
     const all = await store.listCards();
-    expect(poolAdditions(all, ["a"], 5)).toEqual([]);
-    expect(poolAdditions(all, ["a"], 50)).toHaveLength(4); // 10 w tagu − 1 nauczona − 5 w puli
+    const cats = await store.listCategories();
+    expect(poolAdditions(all, cats, a1, 5)).toEqual([]);
+    expect(poolAdditions(all, cats, a1, 50)).toHaveLength(4); // 10 w A1 − 1 nauczona − 5 w puli
+    // Podkategoria A2 wchodzi do puli A dopiero po A1.
+    const more = poolAdditions(all, cats, a, 9);
+    expect(more.map((id) => all.find((k) => k.id === id)!.category)).toEqual([a1, a1, a1, a1]);
   });
 
   it("Powtórka: 2★ zostaje z odstępem 1 dnia, 3★ krótszy niż 5★, tylko 1★ wraca do Nauki", async () => {
@@ -491,19 +497,18 @@ describe("tryb Nauka", () => {
     const store = new Store(await sqlJsDriver());
     await store.init();
     await store.addCards(parseCsv(Array.from({ length: 12 }, (_, i) => `Q${i},A`).join("\n")).cards, [], T);
-    await store.saveSettings({ newPerDay: 3 });
     expect(await store.markStreakDay(T)).toBe(false); // nic jeszcze nie zrobiono
     const cards = await store.listCards();
-    for (const k of cards.slice(0, 2)) await store.rateLearn(k, 5, T, true);
+    for (const k of cards.slice(0, 9)) await store.rateLearn(k, 5, T, true);
     expect(await store.markStreakDay(T)).toBe(false);
-    await store.rateLearn(cards[2], 5, T, true);
-    expect(await store.markStreakDay(T)).toBe(true); // 3 = min(10, limit 3)
+    await store.rateLearn(cards[9], 5, T, true);
+    expect(await store.markStreakDay(T)).toBe(true); // 10 nauczonych
     expect(await store.studyDays()).toEqual([T]);
 
     // Następnego dnia: powtórki (jutro) – wszystkie zrobione = dzień zaliczony.
     const day = addDays(T, 1);
     const due = await store.dueReviews(day);
-    expect(due).toHaveLength(3);
+    expect(due).toHaveLength(10);
     await store.rateReview(due[0], 4, day);
     expect(await store.markStreakDay(day)).toBe(false);
     for (const k of due.slice(1)) await store.rateReview(k, 4, day);
@@ -519,10 +524,9 @@ describe("tryb Nauka", () => {
     };
     const store = new Store(await sqlJsDriver());
     await store.init();
-    await store.addCards(parseCsv(Array.from({ length: 12 }, (_, i) => `Q${i},A`).join("\n")).cards, [], T);
-    await store.saveSettings({ newPerDay: 3 });
+    await store.addCards(parseCsv(Array.from({ length: 40 }, (_, i) => `Q${i},A`).join("\n")).cards, [], T);
     const cards = await store.listCards();
-    for (const k of cards.slice(0, 3)) await store.rateLearn(k, 5, T, true);
+    for (const k of cards.slice(0, 10)) await store.rateLearn(k, 5, T, true);
     expect(await store.markStreakDay(T)).toBe(true);
 
     // Dzień d1: 3 powtórki, nic nie zrobione. O 1:30 w nocy (już d2) robimy je – zaliczają d1, nie d2.
@@ -535,7 +539,7 @@ describe("tryb Nauka", () => {
     expect(await store.studyDays()).toEqual([T, d1]);
 
     // Wczoraj już zaliczone: dalsza nocna nauka liczy się normalnie do d2 (ale te same powtórki nie drugi raz).
-    for (const k of (await store.listCards()).filter((c) => c.stage === "learn").slice(0, 2)) await store.rateLearn(k, 5, d2, true);
+    for (const k of (await store.listCards()).filter((c) => c.stage === "learn").slice(0, 9)) await store.rateLearn(k, 5, d2, true);
     expect(await store.markStreakDay(d2, at(d2, 2))).toBe(false);
     await store.rateLearn((await store.listCards()).find((c) => c.stage === "learn")!, 5, d2, true);
     expect(await store.markStreakDay(d2, at(d2, 2))).toBe(true);
@@ -543,7 +547,7 @@ describe("tryb Nauka", () => {
 
     // Po 3:00 bufor już nie działa: zaległy dzień d3 przepada, nauka liczy się do d4.
     const d4 = addDays(T, 4);
-    for (const k of (await store.listCards()).filter((c) => c.stage === "learn").slice(0, 3)) await store.rateLearn(k, 5, d4, true);
+    for (const k of (await store.listCards()).filter((c) => c.stage === "learn").slice(0, 10)) await store.rateLearn(k, 5, d4, true);
     expect(await store.markStreakDay(d4, at(d4, 3))).toBe(true);
     expect(await store.studyDays()).toEqual([T, d1, d2, d4]);
   });

@@ -22,6 +22,7 @@ import {
 import { firebaseApp, getAuthInstance } from "./auth";
 import type { Remote, RemoteMeta, SyncCard, SyncReview } from "./sync";
 import { tombstone } from "./sync";
+import type { CategoryRecord } from "./categories";
 
 /** Limit Firestore to 500 operacji w jednej paczce. */
 const BATCH = 400;
@@ -76,8 +77,28 @@ function decode(uid: string, d: DocumentData): SyncCard {
     learnStreak: num(d.learnStreak),
     inPool: d.inPool === true,
     learnedDay: strOrNull(d.learnedDay),
+    // Brak pola = fiszka zapisana przez wersję sprzed 0.13.0 (zostaje lokalna kategoria i priorytet).
+    category: "category" in d ? (typeof d.category === "string" ? d.category : null) : undefined,
+    priority: typeof d.priority === "number" && Number.isFinite(d.priority) ? d.priority : undefined,
     reviews,
   };
+}
+
+function decodeCategories(raw: unknown): CategoryRecord[] {
+  if (!raw || typeof raw !== "object") return [];
+  const out: CategoryRecord[] = [];
+  for (const [uid, v] of Object.entries(raw as Record<string, DocumentData>)) {
+    if (!v || typeof v !== "object") continue;
+    out.push({
+      uid,
+      name: String(v.name ?? ""),
+      parent: typeof v.parent === "string" ? v.parent : null,
+      position: typeof v.position === "number" ? v.position : 0,
+      updatedAt: String(v.updatedAt ?? ""),
+      deleted: v.deleted === true,
+    });
+  }
+  return out;
 }
 
 export function firestoreRemote(uid: string): Remote {
@@ -115,6 +136,7 @@ export function firestoreRemote(uid: string): Remote {
         settings,
         settingsUpdatedAt: typeof d.settingsUpdatedAt === "string" ? d.settingsUpdatedAt : null,
         streakDays: Array.isArray(d.streakDays) ? d.streakDays.map(String) : [],
+        categories: decodeCategories(d.categories),
       };
     },
     async putMeta(p) {
@@ -123,6 +145,12 @@ export function firestoreRemote(uid: string): Remote {
       if (p.settings) {
         data.settings = p.settings;
         data.settingsUpdatedAt = p.settingsUpdatedAt;
+      }
+      if (p.categories && p.categories.length > 0) {
+        // merge: true łączy mapę – nadpisujemy tylko wysyłane kategorie.
+        data.categories = Object.fromEntries(
+          p.categories.map((c) => [c.uid, { name: c.name, parent: c.parent, position: c.position, updatedAt: c.updatedAt, deleted: c.deleted }]),
+        );
       }
       await setDoc(userDoc, data, { merge: true });
     },

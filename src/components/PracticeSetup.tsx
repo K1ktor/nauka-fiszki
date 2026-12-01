@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { Card, StarFilter, Store, matchesStarFilter } from "../lib/db";
+import { ALL, Category, CatSel, flatTree, selectionMatcher, UNCATEGORIZED, UNCATEGORIZED_NAME } from "../lib/categories";
 
 const THRESHOLDS = [1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
 const fmt = (n: number) => n.toLocaleString("pl-PL", { maximumFractionDigits: 1 });
 
 interface Props {
   store: Store;
-  onStart: (tags: string[], shuffle: boolean, stars: StarFilter) => void;
-  onBack: () => void;
+  onStart: (tags: string[], shuffle: boolean, stars: StarFilter, sel: CatSel) => void;
 }
 
-export default function PracticeSetup({ store, onStart, onBack }: Props) {
-  const [cards, setCards] = useState<Card[]>([]);
+export default function PracticeSetup({ store, onStart }: Props) {
+  const [all, setAll] = useState<Card[]>([]);
+  const [cats, setCats] = useState<Category[]>([]);
+  const [sel, setSel] = useState<CatSel>(ALL);
   const [chosen, setChosen] = useState<string[]>([]);
   const [shuffle, setShuffle] = useState(true);
   const [useStars, setUseStars] = useState(false);
@@ -20,8 +22,14 @@ export default function PracticeSetup({ store, onStart, onBack }: Props) {
   const stars: StarFilter = { below: useStars ? below : null, includeUnrated };
 
   useEffect(() => {
-    store.practiceCards().then(setCards);
+    store.practiceCards().then(setAll);
+    store.listCategories().then(setCats);
   }, [store]);
+
+  const cards = useMemo(() => {
+    const m = selectionMatcher(cats, sel);
+    return all.filter((c) => m(c.category));
+  }, [all, cats, sel]);
 
   // Liczba aktywnych (nieuśpionych) fiszek w każdym tagu.
   const tagCounts = useMemo(() => {
@@ -30,8 +38,8 @@ export default function PracticeSetup({ store, onStart, onBack }: Props) {
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], "pl"));
   }, [cards]);
 
-  const all = chosen.length === 0;
-  const inTags = all ? cards : cards.filter((c) => c.tags.some((t) => chosen.includes(t)));
+  const noTags = chosen.length === 0;
+  const inTags = noTags ? cards : cards.filter((c) => c.tags.some((t) => chosen.includes(t)));
   const count = inTags.filter((c) => matchesStarFilter(c, stars)).length;
   const unrated = inTags.filter((c) => c.avgStars === null).length;
   const skipped = inTags.length - count;
@@ -41,14 +49,24 @@ export default function PracticeSetup({ store, onStart, onBack }: Props) {
 
   return (
     <div className="practice-setup">
-      <div className="panel-head">
-        <h1>Tryb swobodny</h1>
-        <button className="link" onClick={onBack}>← wróć</button>
-      </div>
+      <h1>Tryb swobodny</h1>
+      <p className="muted mode-lead">Przeglądanie fiszek bez ocen. Nie zmienia terminów ani statystyk.</p>
+      {cats.length > 0 && (
+        <section className="panel">
+          <h2>Kategoria</h2>
+          <select value={sel} onChange={(e) => setSel(e.target.value)} aria-label="Kategoria">
+            <option value={ALL}>Wszystko</option>
+            {flatTree(cats).map(({ cat, depth }) => (
+              <option key={cat.uid} value={cat.uid}>{"\u00a0\u00a0\u00a0".repeat(depth)}{cat.name}</option>
+            ))}
+            <option value={UNCATEGORIZED}>{UNCATEGORIZED_NAME}</option>
+          </select>
+        </section>
+      )}
       <section className="panel">
         <h2>Wybierz tagi</h2>
         <label className="check all-check">
-          <input type="checkbox" checked={all} onChange={() => setChosen([])} />
+          <input type="checkbox" checked={noTags} onChange={() => setChosen([])} />
           Wszystko <span className="muted">({cards.length})</span>
         </label>
         <div className="tag-checks">
@@ -88,7 +106,7 @@ export default function PracticeSetup({ store, onStart, onBack }: Props) {
         )}
       </section>
       <div className="start-row">
-        <button className="primary big" disabled={count === 0} onClick={() => onStart(chosen, shuffle, stars)}>
+        <button className="primary big" disabled={count === 0} onClick={() => onStart(chosen, shuffle, stars, sel)}>
           Rozpocznij ({count})
         </button>
         <label className="check normal">
