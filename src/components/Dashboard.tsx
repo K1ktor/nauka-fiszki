@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Card, learnCards, reviewQueue, Store, TagInfo } from "../lib/db";
-import { streakNewTarget } from "../lib/learn";
+import { STREAK_NEW_MAX } from "../lib/learn";
 import { addDays, parseDay, toDay } from "../lib/dates";
 import { GRACE_HOUR, streakAt, StreakInfo } from "../lib/streak";
 import EasterEgg from "./EasterEgg";
@@ -26,7 +26,6 @@ interface Data {
   perDay: Record<string, number>;
   forecast: Record<string, number>;
   avgWeek: { avg: number | null; count: number };
-  remainingNew: number | null;
   learnedToday: number;
   reviewsDone: number;
   newTarget: number;
@@ -60,14 +59,13 @@ export default function Dashboard({ store, version, onStart, onLearn, onImport, 
   useEffect(() => {
     (async () => {
       await store.markStreakDay(today);
-      const [cards, tags, days, perDay, forecast, avgWeek, remainingNew, history, times, settings, learnedToday, reviewsDone] = await Promise.all([
+      const [cards, tags, days, perDay, forecast, avgWeek, history, times, settings, learnedToday, reviewsDone] = await Promise.all([
         store.listCards(),
         store.listTags(today),
         store.studyDays(),
         store.reviewsPerDay(),
         store.forecast(today),
         store.averageStars(addDays(today, -6), today),
-        store.remainingNew(today),
         store.reviewHistory(),
         store.recentReviewTimes(),
         store.getSettings(),
@@ -81,10 +79,9 @@ export default function Dashboard({ store, version, onStart, onLearn, onImport, 
         perDay,
         forecast,
         avgWeek,
-        remainingNew,
         learnedToday,
         reviewsDone,
-        newTarget: streakNewTarget(settings.newPerDay),
+        newTarget: STREAK_NEW_MAX,
         progress: computeProgress(cards, history, today, settings.retention),
         perCard: secondsPerCard(times),
       });
@@ -100,7 +97,7 @@ export default function Dashboard({ store, version, onStart, onLearn, onImport, 
   }, [data, today]);
 
   if (!data) return null;
-  const { cards, streak, perDay, forecast, avgWeek, remainingNew, learnedToday, reviewsDone, newTarget, progress, perCard } = data;
+  const { cards, streak, perDay, forecast, avgWeek, learnedToday, reviewsDone, newTarget, progress, perCard } = data;
 
   if (cards.length === 0) {
     return (
@@ -118,8 +115,8 @@ export default function Dashboard({ store, version, onStart, onLearn, onImport, 
   const dueAll = reviewQueue(cards, today);
   const due = selected.length ? reviewQueue(cards, today, selected) : dueAll;
   const learnLeft = learnCards(cards).length;
-  // Nauka na dziś: ile nowych zostało do limitu (bez limitu = wszystkie z Nauki).
-  const newToday = Math.min(learnLeft, remainingNew ?? learnLeft);
+  // Nauka na dziś: ile nowych brakuje do zaliczenia dnia w serii (dziennego limitu już nie ma).
+  const newToday = Math.min(learnLeft, Math.max(0, newTarget - learnedToday));
   const reviewedToday = reviewsDone + learnedToday;
   const plan = reviewedToday + dueAll.length + newToday;
   const toggle = (t: string) => setSelected((s) => (s.includes(t) ? s.filter((x) => x !== t) : [...s, t]));
@@ -183,7 +180,7 @@ export default function Dashboard({ store, version, onStart, onLearn, onImport, 
           <div className="plan-mode">
             <div className="plan-mode-body">
               <div className="plan-mode-title">
-                Nauka: {newToday > 0 ? `${newToday} ${plural(newToday, "nowa", "nowe", "nowych")}` : learnLeft > 0 ? "limit na dziś osiągnięty 💪" : "brak nowych fiszek"}
+                Nauka: {newToday > 0 ? `${newToday} ${plural(newToday, "nowa", "nowe", "nowych")}` : learnLeft > 0 ? "cel dnia zrobiony 💪" : "brak nowych fiszek"}
               </div>
               <div className="muted small">
                 {learnedToday > 0 ? `Nauczone dziś: ${learnedToday}` : `Seria dnia: wszystkie powtórki albo ${newTarget} ${plural(newTarget, "nowa", "nowe", "nowych")}`}

@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Card, Store, TagInfo } from "../lib/db";
+import { Card, Store, TagInfo, toExportCards } from "../lib/db";
+import { ALL, Category, CatSel, DEFAULT_PRIORITY, pathOf, pathString, selectionMatcher, UNCATEGORIZED, UNCATEGORIZED_NAME, flatTree } from "../lib/categories";
+import CategoryManager from "./CategoryManager";
+import { CategorySelect, PrioritySelect } from "./CategorySelect";
 import { diffDays, formatInterval, toDay } from "../lib/dates";
 import { parseTags, toCsv } from "../lib/csv";
 import { saveTextFile } from "../lib/exportFile";
@@ -10,6 +13,9 @@ interface Props {
   store: Store;
   version: number;
   onChange: () => void;
+  /** Czy pokazać menedżer kategorii. */
+  manage: boolean;
+  onManage: (open: boolean) => void;
 }
 
 interface Draft {
@@ -17,12 +23,16 @@ interface Draft {
   question: string;
   answer: string;
   tags: string;
+  category: string | null;
+  priority: number;
 }
 
 type Status = "all" | "active" | "suspended";
 
-export default function CardList({ store, version, onChange }: Props) {
+export default function CardList({ store, version, onChange, manage, onManage }: Props) {
   const [cards, setCards] = useState<Card[]>([]);
+  const [cats, setCats] = useState<Category[]>([]);
+  const [catSel, setCatSel] = useState<CatSel>(ALL);
   const [tags, setTags] = useState<TagInfo[]>([]);
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState("");
@@ -40,17 +50,20 @@ export default function CardList({ store, version, onChange }: Props) {
       setSelected((sel) => new Set([...sel].filter((id) => all.some((c) => c.id === id))));
     });
     store.listTags(today).then(setTags);
+    store.listCategories().then(setCats);
   }, [store, version, today]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const inCat = selectionMatcher(cats, catSel);
     return cards.filter(
       (c) =>
+        inCat(c.category) &&
         (!tag || c.tags.includes(tag)) &&
         (status === "all" || (status === "suspended") === c.suspended) &&
         (!q || c.question.toLowerCase().includes(q) || c.answer.toLowerCase().includes(q)),
     );
-  }, [cards, query, tag, status]);
+  }, [cards, cats, catSel, query, tag, status]);
 
   const visibleSelected = filtered.filter((c) => selected.has(c.id));
   const allSelected = filtered.length > 0 && visibleSelected.length === filtered.length;
@@ -92,13 +105,23 @@ export default function CardList({ store, version, onChange }: Props) {
     onChange();
   };
 
+  const moveTo = async (category: string | null) => {
+    await store.setCardsCategory(ids(), category);
+    onChange();
+  };
+
+  const prioritize = async (p: number) => {
+    await store.setCardsPriority(ids(), p);
+    onChange();
+  };
+
   const save = async () => {
     if (!draft || !draft.question.trim() || !draft.answer.trim()) return;
     const t = parseTags(draft.tags);
     if (draft.id === null) {
-      await store.addCards([{ question: draft.question, answer: draft.answer, tags: t }]);
+      await store.addCards([{ question: draft.question, answer: draft.answer, tags: t }], [], today, { category: draft.category, priority: draft.priority });
     } else {
-      await store.updateCard(draft.id, draft.question, draft.answer, t);
+      await store.updateCard(draft.id, draft.question, draft.answer, t, { category: draft.category, priority: draft.priority });
     }
     setDraft(null);
     onChange();
@@ -110,8 +133,10 @@ export default function CardList({ store, version, onChange }: Props) {
   const toExport = visibleSelected.length > 0 ? visibleSelected : filtered;
   const exportCsv = async () => {
     try {
-      const name = `fiszki-${tag || "wszystkie"}-${today}.csv`;
-      const where = await saveTextFile(name, toCsv([...toExport].sort((a, b) => a.id - b.id)));
+      const catName = catSel === ALL ? "" : catSel === UNCATEGORIZED ? "bez-kategorii" : pathOf(cats, catSel).slice(-1)[0]?.name ?? "";
+      const label = (catName || tag || "wszystkie").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+      const name = `fiszki-${label}-${today}.csv`;
+      const where = await saveTextFile(name, toCsv(toExportCards(toExport, cats)));
       if (where) setExported(`Wyeksportowano ${toExport.length} fiszek do ${where}`);
     } catch (e) {
       setExported(`Eksport nie powiódł się: ${e}`);
@@ -123,10 +148,13 @@ export default function CardList({ store, version, onChange }: Props) {
       <div className="panel-head">
         <h1>Fiszki</h1>
         <div className="head-actions">
-          <button onClick={exportCsv} disabled={toExport.length === 0} title="Zapisz do pliku CSV (zgodnego z importem)">
+          <button className={manage ? "on" : ""} onClick={() => onManage(!manage)} title="Drzewo kategorii: kolejność nauki, nazwy, podkategorie">
+            🗂 Kategorie
+          </button>
+          <button onClick={exportCsv} disabled={toExport.length === 0} title="Zapisz do pliku CSV (zgodnego z importem): kategoria, priorytet i stan nauki">
             ⤓ Eksportuj CSV ({toExport.length})
           </button>
-          <button className="primary" onClick={() => setDraft({ id: null, question: "", answer: "", tags: tag })}>
+          <button className="primary" onClick={() => setDraft({ id: null, question: "", answer: "", tags: tag, category: catSel !== ALL && catSel !== UNCATEGORIZED ? catSel : null, priority: DEFAULT_PRIORITY })}>
             + Nowa fiszka
           </button>
         </div>
@@ -137,8 +165,20 @@ export default function CardList({ store, version, onChange }: Props) {
           <button className="link" onClick={() => setExported(null)}>zamknij</button>
         </div>
       )}
+      {manage && (
+        <CategoryManager store={store} cats={cats} cards={cards} onChange={onChange} onClose={() => onManage(false)} onFilter={setCatSel} />
+      )}
       <div className="toolbar">
         <input placeholder="Szukaj w pytaniach i odpowiedziach…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        {cats.length > 0 && (
+          <select value={catSel} onChange={(e) => setCatSel(e.target.value)} aria-label="Kategoria">
+            <option value={ALL}>Wszystkie kategorie</option>
+            {flatTree(cats).map(({ cat, depth }) => (
+              <option key={cat.uid} value={cat.uid}>{"\u00a0\u00a0\u00a0".repeat(depth)}{cat.name}</option>
+            ))}
+            <option value={UNCATEGORIZED}>{UNCATEGORIZED_NAME}</option>
+          </select>
+        )}
         <select value={tag} onChange={(e) => setTag(e.target.value)}>
           <option value="">Wszystkie tagi</option>
           {tags.map((t) => (
@@ -169,6 +209,12 @@ export default function CardList({ store, version, onChange }: Props) {
           {visibleSelected.length > 0 ? `zaznaczono ${visibleSelected.length} z ${filtered.length}` : `${filtered.length} z ${cards.length} fiszek`}
         </span>
         <div className="bulk-actions">
+          {visibleSelected.length > 0 && (
+            <>
+              <CategorySelect cats={cats} value={null} placeholder="Przenieś do…" label="Przenieś do kategorii" onChange={moveTo} />
+              <PrioritySelect value={null} placeholder="Priorytet…" onChange={prioritize} />
+            </>
+          )}
           {selectedSuspended < visibleSelected.length && (
             <button onClick={() => suspend(true)} disabled={visibleSelected.length === 0}>💤 Uśpij</button>
           )}
@@ -189,6 +235,12 @@ export default function CardList({ store, version, onChange }: Props) {
                 <div className="row-q"><RichText text={c.question} /></div>
                 <div className="row-a muted"><RichText text={c.answer} /></div>
                 <div className="row-tags">
+                  {c.category && cats.some((k) => k.uid === c.category) && (
+                    <button className="chip small cat-chip" onClick={() => setCatSel(c.category!)} title="Pokaż fiszki tej kategorii">
+                      🗂 {pathString(cats, c.category).replace(/\//g, " › ")}
+                    </button>
+                  )}
+                  <span className={`prio prio-${c.priority}`} title="Priorytet (P1 = najważniejszy)">P{c.priority}</span>
                   {c.tags.map((t) => (
                     <button key={t} className="chip small" onClick={() => setTag(t)}>#{t}</button>
                   ))}
@@ -208,7 +260,7 @@ export default function CardList({ store, version, onChange }: Props) {
                   </span>
                 )}
                 <div className="row-actions">
-                  <button className="link" onClick={() => setDraft({ id: c.id, question: c.question, answer: c.answer, tags: c.tags.join(", ") })}>edytuj</button>
+                  <button className="link" onClick={() => setDraft({ id: c.id, question: c.question, answer: c.answer, tags: c.tags.join(", "), category: c.category && cats.some((k) => k.uid === c.category) ? c.category : null, priority: c.priority })}>edytuj</button>
                 </div>
               </div>
             </div>
@@ -228,6 +280,10 @@ export default function CardList({ store, version, onChange }: Props) {
                 <div className="row-a muted"><RichText text={draft.answer} /></div>
               </div>
             )}
+            <div className="modal-cat">
+              <label>Kategoria<CategorySelect cats={cats} value={draft.category} onChange={(category) => setDraft({ ...draft, category })} /></label>
+              <label>Priorytet<PrioritySelect value={draft.priority} onChange={(priority) => setDraft({ ...draft, priority })} /></label>
+            </div>
             <label>Tagi (oddzielone przecinkami)<input value={draft.tags} onChange={(e) => setDraft({ ...draft, tags: e.target.value })} placeholder="np. biologia, komórka" /></label>
             <div className="modal-actions">
               <button onClick={() => setDraft(null)}>Anuluj</button>

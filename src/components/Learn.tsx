@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Card, DEFAULT_SETTINGS, Settings, Store } from "../lib/db";
 import { toDay } from "../lib/dates";
-import { breakAt, insertRandom, LEARN_TARGET, learnStep, requeue, shuffle } from "../lib/learn";
+import { insertRandom, LEARN_TARGET, learnStep, requeue, shuffle } from "../lib/learn";
+import { ALL, Category, CatSel, pathString, selectionMatcher, UNCATEGORIZED, UNCATEGORIZED_NAME } from "../lib/categories";
 import { STAR_LABELS, Stars } from "../lib/scheduler";
 import TypedAnswer from "./TypedAnswer";
 import Burst from "./Burst";
@@ -12,7 +13,8 @@ import RichText from "./RichText";
 
 interface Props {
   store: Store;
-  tags: string[];
+  /** Wybrana kategoria (z podkategoriami) albo wszystko. */
+  sel: CatSel;
   onChange: () => void;
   onDone: () => void;
   onBack: () => void;
@@ -44,7 +46,7 @@ function hint(card: Card, stars: Stars): string {
 }
 
 /** Tryb Nauka: aktywna pula fiszek, każda potrzebuje 3 ocen ≥4★ z rzędu, żeby przejść do Powtórki. */
-export default function Learn({ store, tags, onChange, onDone, onBack }: Props) {
+export default function Learn({ store, sel, onChange, onDone, onBack }: Props) {
   const today = toDay();
   const [queue, setQueue] = useState<Card[] | null>(null);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
@@ -53,8 +55,9 @@ export default function Learn({ store, tags, onChange, onDone, onBack }: Props) 
   const [hover, setHover] = useState<Stars | null>(null);
   const [busy, setBusy] = useState(false);
   const [learned, setLearned] = useState(0);
-  const [threshold, setThreshold] = useState<number | null>(null);
-  const [showBreak, setShowBreak] = useState(false);
+  const [cats, setCats] = useState<Category[]>([]);
+  // Postęp wybranej kategorii: nauczone / wszystkie (pasek u góry).
+  const [scope, setScope] = useState({ done: 0, total: 0 });
   const [sessionLearned, setSessionLearned] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number>();
@@ -66,24 +69,24 @@ export default function Learn({ store, tags, onChange, onDone, onBack }: Props) 
 
   useEffect(() => {
     (async () => {
-      const [s, pool, n] = await Promise.all([store.getSettings(), store.learnPool(tags), store.learnedToday(today)]);
+      const [s, pool, n, all, k] = await Promise.all([
+        store.getSettings(), store.learnPool(sel), store.learnedToday(today), store.listCards(), store.listCategories(),
+      ]);
+      const inSel = selectionMatcher(k, sel);
+      const mine = all.filter((c) => !c.suspended && inSel(c.category));
       setSettings(s);
+      setCats(k);
+      setScope({ done: mine.filter((c) => c.stage === "review").length, total: mine.length });
       setQueue(shuffle(pool));
       setLearned(n);
-      const t = breakAt(s.newPerDay);
-      setThreshold(t);
-      if (t !== null && n >= t && pool.length > 0) setShowBreak(true);
     })();
-  }, [store, tags, today]);
+  }, [store, sel, today]);
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
   const card = queue?.[0];
 
-  // Dźwięki: propozycja przerwy i koniec sesji (odkrycie odpowiedzi jest bez dźwięku).
-  useEffect(() => {
-    if (showBreak) sfx("przerwa");
-  }, [showBreak]);
+  // Dźwięk końca sesji (odkrycie odpowiedzi jest bez dźwięku).
   const finished = !!queue && !card && sessionLearned > 0;
   useEffect(() => {
     if (finished) sfx("koniec_sesji");
@@ -97,7 +100,7 @@ export default function Learn({ store, tags, onChange, onDone, onBack }: Props) 
 
   const rate = useCallback(
     async (stars: Stars, knowIt = false) => {
-      if (!card || !queue || busy || showBreak) return;
+      if (!card || !queue || busy) return;
       if (!knowIt && !revealed) return;
       setBusy(true);
       setPicked(knowIt ? 0 : stars);
@@ -117,15 +120,14 @@ export default function Learn({ store, tags, onChange, onDone, onBack }: Props) 
       if (res.graduated) {
         // Przesuwane okno: na miejsce nauczonej fiszki wchodzi kolejna (w losowe miejsce kolejki).
         next = queue.slice(1);
-        const pool = await store.learnPool(tags);
+        const pool = await store.learnPool(sel);
         const known = new Set(queue.map((c) => c.id));
         for (const c of pool) if (!known.has(c.id)) next = insertRandom(next, c);
-        const n = learned + 1;
-        setLearned(n);
+        setLearned((n) => n + 1);
+        setScope((p) => ({ ...p, done: p.done + 1 }));
         setSessionLearned((x) => x + 1);
         flash("✓ Nauczona! Pierwsza powtórka jutro.");
         await store.markStreakDay(today);
-        if (threshold !== null && n >= threshold && next.length > 0) setShowBreak(true);
       } else {
         next = requeue([{ ...card, learnStreak: res.streak }, ...queue.slice(1)], stars);
       }
@@ -139,12 +141,11 @@ export default function Learn({ store, tags, onChange, onDone, onBack }: Props) 
       setBusy(false);
       onChange();
     },
-    [card, queue, busy, showBreak, revealed, store, today, tags, learned, threshold, onChange],
+    [card, queue, busy, revealed, store, today, sel, onChange],
   );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (showBreak) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if ((e.key === " " || e.key === "Enter") && !revealed) {
         e.preventDefault();
@@ -155,11 +156,12 @@ export default function Learn({ store, tags, onChange, onDone, onBack }: Props) 
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [revealed, busy, rate, showBreak]);
+  }, [revealed, busy, rate]);
 
   if (!queue) return null;
 
-  const tagNote = tags.length ? ` w tagach: ${tags.map((t) => "#" + t).join(", ")}` : "";
+  const selName = sel === ALL ? "" : sel === UNCATEGORIZED ? UNCATEGORIZED_NAME : pathString(cats, sel).replace(/\//g, " › ");
+  const tagNote = selName ? ` w kategorii „${selName}”` : "";
 
   if (!card) {
     return (
@@ -178,24 +180,24 @@ export default function Learn({ store, tags, onChange, onDone, onBack }: Props) 
         )}
         <div className="start-row">
           <button className="primary" onClick={onDone}>Wróć do panelu</button>
-          <button onClick={onBack}>Wybierz inne tagi</button>
+          <button onClick={onBack}>Wybierz inną kategorię</button>
         </div>
       </div>
     );
   }
 
-  const limit = settings.newPerDay;
   const shown = hover ?? 0;
+  const cardPath = card.category ? pathString(cats, card.category).replace(/\//g, " › ") : "";
 
   return (
     <div className="study">
-      <div className="progress">
-        <div className="progress-bar learn" style={{ width: `${limit ? Math.min(100, (learned / Math.max(1, limit)) * 100) : 0}%` }} />
+      <div className="progress" title={`Nauczone ${scope.done} z ${scope.total}${tagNote}`}>
+        <div className="progress-bar learn" style={{ width: `${scope.total ? Math.min(100, (scope.done / scope.total) * 100) : 0}%` }} />
       </div>
       <div className="study-meta muted">
-        <span>Nauka · w puli {queue.length}</span>
-        <span>{card.tags.map((t) => "#" + t).join(" ")}</span>
-        <span>nauczone dziś {learned}{limit !== null ? ` / ${limit}` : ""}</span>
+        <span>Nauka{selName ? ` · ${selName}` : ""} · w puli {queue.length}</span>
+        <span>{cardPath && cardPath !== selName ? cardPath : ""}{card.priority !== 3 ? ` · P${card.priority}` : ""} {card.tags.map((t) => "#" + t).join(" ")}</span>
+        <span>nauczone dziś {learned}</span>
       </div>
 
       <div key={turn} className={`flashcard learn-card${revealed ? " revealed" : ""}${fx ? ` fx-${fx}` : ""}`}>
@@ -281,31 +283,6 @@ export default function Learn({ store, tags, onChange, onDone, onBack }: Props) 
       {grads > 0 && <Burst burstKey={grads} size="small" y={30} count={18} />}
       {toast && createPortal(<div className="toast">{toast}</div>, document.body)}
 
-      {showBreak && createPortal(
-        <div className="modal-bg">
-          <div className="modal break-modal" role="dialog" aria-modal="true">
-            <div className="break-emoji">🧠☕</div>
-            <h2>Hej mądralo, nauczyłeś się już dziś {learned} {fiszek(learned)}, może pora odpocząć?</h2>
-            <p className="muted small">
-              Każda nowa fiszka to kolejne powtórki w najbliższych dniach. Im więcej dziś, tym dłuższa Powtórka jutro i pojutrze.
-            </p>
-            <div className="modal-actions">
-              <button onClick={onDone}>Koniec na dziś</button>
-              <button
-                className="primary"
-                autoFocus
-                onClick={() => {
-                  setThreshold(breakAt(limit, learned));
-                  setShowBreak(false);
-                }}
-              >
-                Lecimy dalej 🚀
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body,
-      )}
     </div>
   );
 }

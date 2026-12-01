@@ -46,8 +46,6 @@ function ThemePreview({ id }: { id: Theme }) {
   );
 }
 
-const NEW_MAX = 100; // pozycja suwaka „bez limitu”
-const NEW_DEFAULT = 20;
 
 export function GoogleLogo() {
   return (
@@ -69,14 +67,13 @@ export default function Onboarding({ store, account, onDone, theme, onTheme }: P
     setStep(n);
   };
   const [first, setFirst] = useState<FirstStep>(null);
-  const [newPerDay, setNewPerDay] = useState(NEW_DEFAULT);
   const [retention, setRetention] = useState(Math.round(DEFAULT_SETTINGS.retention * 100));
   // Po zalogowaniu przechodzimy od razu do wyboru motywu.
   const login = useGoogleSignIn(() => go(1));
 
   const finish = async (saveSettings: boolean, choice: FirstStep = first) => {
     if (saveSettings) {
-      await store.saveSettings({ newPerDay: newPerDay >= NEW_MAX ? null : newPerDay, retention: retention / 100 });
+      await store.saveSettings({ retention: retention / 100 });
     }
     await store.finishOnboarding(account ? "google" : "local");
     onDone(choice);
@@ -197,23 +194,6 @@ export default function Onboarding({ store, account, onDone, theme, onTheme }: P
           <div className="onb-step">
             <h1>Ustaw tempo nauki</h1>
             <p className="muted">Możesz to zmienić w każdej chwili w zakładce „Nauka”.</p>
-
-            <div className="onb-slider">
-              <div className="onb-slider-head">
-                <span>Nowe fiszki dziennie</span>
-                <b>{newPerDay >= NEW_MAX ? "bez limitu" : newPerDay}</b>
-              </div>
-              <input
-                type="range"
-                min={5}
-                max={NEW_MAX}
-                step={5}
-                value={newPerDay}
-                aria-label="Nowe fiszki dziennie"
-                onChange={(e) => setNewPerDay(Number(e.target.value))}
-              />
-              <p className="muted small">Dzienny limit nowych fiszek w Nauce. Po nim zapytamy, czy nie pora odpocząć. Powtórki nie mają limitu.</p>
-            </div>
 
             <div className="onb-slider">
               <div className="onb-slider-head">

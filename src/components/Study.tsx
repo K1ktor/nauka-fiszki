@@ -1,3 +1,4 @@
+import { ALL, CatSel } from "../lib/categories";
 import { useCallback, useEffect, useState } from "react";
 import { Card, DEFAULT_SETTINGS, Settings, Store } from "../lib/db";
 import { formatInterval, toDay } from "../lib/dates";
@@ -15,11 +16,13 @@ const LEAVE_MS = 260;
 interface Props {
   store: Store;
   tags: string[];
+  /** Filtr kategorii (z podkategoriami); domyślnie wszystko. */
+  sel?: CatSel;
   onChange: () => void;
   onDone: () => void;
 }
 
-export default function Study({ store, tags, onChange, onDone }: Props) {
+export default function Study({ store, tags, sel = ALL, onChange, onDone }: Props) {
   const [queue, setQueue] = useState<Card[] | null>(null);
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
@@ -35,8 +38,8 @@ export default function Study({ store, tags, onChange, onDone }: Props) {
 
   useEffect(() => {
     store.getSettings().then(setSettings);
-    store.dueReviews(today, tags).then((c) => setQueue(c));
-  }, [store, today, tags]);
+    store.dueReviews(today, tags, sel).then((c) => setQueue(c));
+  }, [store, today, tags, sel]);
 
   const card = queue?.[index];
 
@@ -91,7 +94,7 @@ export default function Study({ store, tags, onChange, onDone }: Props) {
     return (
       <div className="empty">
         <h1>Brak powtórek na dziś 🎉</h1>
-        <p className="muted">Wszystko powtórzone{tags.length ? ` w tagach: ${tags.map((t) => "#" + t).join(", ")}` : ""}. Nowe fiszki czekają w Nauce.</p>
+        <p className="muted">Wszystko powtórzone{tags.length ? ` w tagach: ${tags.map((t) => "#" + t).join(", ")}` : sel !== ALL ? " w tej kategorii" : ""}. Nowe fiszki czekają w Nauce.</p>
         <button className="primary" onClick={onDone}>Wróć</button>
       </div>
     );

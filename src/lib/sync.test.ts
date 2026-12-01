@@ -29,12 +29,14 @@ function fakeCloud() {
     },
     async putMeta(p) {
       stats.writes++;
-      const m = meta ?? { settings: {}, settingsUpdatedAt: null, streakDays: [] };
+      const m: RemoteMeta = meta ?? { settings: {}, settingsUpdatedAt: null, streakDays: [], categories: [] };
       m.streakDays = [...new Set([...m.streakDays, ...p.addDays])];
       if (p.settings) {
         m.settings = p.settings;
         m.settingsUpdatedAt = p.settingsUpdatedAt ?? null;
       }
+      // Jak setDoc(merge) na mapie: nadpisane tylko wysłane kategorie.
+      for (const c of p.categories ?? []) m.categories = [...m.categories.filter((x) => x.uid !== c.uid), structuredClone(c)];
       meta = m;
     },
   };
@@ -226,11 +228,11 @@ describe("scalanie", () => {
 
   it("ustawienia i seria", () => {
     const m = mergeMeta(
-      { settings: { retention: "0.9" }, settingsUpdatedAt: "2026-11-30T10:00:00.000Z", streakDays: ["2026-11-28", "2026-11-30"] },
-      { settings: { retention: "0.8" }, settingsUpdatedAt: "2026-11-30T09:00:00.000Z", streakDays: ["2026-11-29", "2026-11-30"] },
+      { settings: { retention: "0.9" }, settingsUpdatedAt: "2026-11-30T10:00:00.000Z", streakDays: ["2026-11-28", "2026-11-30"], categories: [] },
+      { settings: { retention: "0.8" }, settingsUpdatedAt: "2026-11-30T09:00:00.000Z", streakDays: ["2026-11-29", "2026-11-30"], categories: [] },
     );
-    expect(m).toEqual({ addDays: ["2026-11-29"], pushDays: ["2026-11-28"], takeSettings: null, pushSettings: true });
-    const fresh = mergeMeta({ settings: {}, settingsUpdatedAt: null, streakDays: [] }, { settings: { retention: "0.8" }, settingsUpdatedAt: "x", streakDays: [] });
+    expect(m).toMatchObject({ addDays: ["2026-11-29"], pushDays: ["2026-11-28"], takeSettings: null, pushSettings: true });
+    const fresh = mergeMeta({ settings: {}, settingsUpdatedAt: null, streakDays: [], categories: [] }, { settings: { retention: "0.8" }, settingsUpdatedAt: "x", streakDays: [], categories: [] });
     expect(fresh.takeSettings).toEqual({ settings: { retention: "0.8" }, settingsUpdatedAt: "x" });
   });
 });

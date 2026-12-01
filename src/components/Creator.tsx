@@ -5,6 +5,9 @@ import { cardsFromDraft, questionKey, toggleTagText } from "../lib/creator";
 import { sfx } from "../lib/sounds";
 import RichText from "./RichText";
 import { hasMath } from "../lib/math";
+import { Category, clampPriority, DEFAULT_PRIORITY } from "../lib/categories";
+import { toDay } from "../lib/dates";
+import { CategorySelect, PrioritySelect } from "./CategorySelect";
 
 interface Props {
   store: Store;
@@ -23,11 +26,15 @@ interface Added {
   answer: string;
   tags: string[];
   reverse: boolean;
+  category: string | null;
+  priority: number;
 }
 
 const LS_TAGS = "kreator.tags";
 const LS_REVERSE = "kreator.reverse";
 const LS_DRAFT = "kreator.draft";
+const LS_CATEGORY = "kreator.category";
+const LS_PRIORITY = "kreator.priority";
 
 function lsGet(key: string): string | null {
   try {
@@ -63,6 +70,11 @@ export default function Creator({ store, onChange, onDone, onBack, active }: Pro
   const [answer, setAnswer] = useState(initial.answer);
   const [tagText, setTagText] = useState(() => lsGet(LS_TAGS) ?? "");
   const [reverse, setReverse] = useState(() => lsGet(LS_REVERSE) === "1");
+  // Kategoria i priorytet zostają dla kolejnych fiszek (jak tagi).
+  const [category, setCategory] = useState<string | null>(() => lsGet(LS_CATEGORY) || null);
+  const [priority, setPriority] = useState(() => clampPriority(lsGet(LS_PRIORITY) ?? DEFAULT_PRIORITY));
+  const [cats, setCats] = useState<Category[]>([]);
+  const seriesCat = useRef<{ category: string | null; priority: number } | null>(null);
   const [editing, setEditing] = useState<Added | null>(null);
   const [added, setAdded] = useState<Added[]>([]);
   const [existing, setExisting] = useState<Set<string>>(new Set());
@@ -76,7 +88,17 @@ export default function Creator({ store, onChange, onDone, onBack, active }: Pro
   useEffect(() => {
     store.listCards().then((cards) => setExisting(new Set(cards.map((c) => questionKey(c.question)))));
     store.listTags().then(setAllTags);
+    store.listCategories().then((k) => {
+      setCats(k);
+      setCategory((c) => (c && !k.some((x) => x.uid === c) ? null : c));
+    });
   }, [store]);
+  useEffect(() => {
+    if (!editing) lsSet(LS_CATEGORY, category);
+  }, [category, editing]);
+  useEffect(() => {
+    if (!editing) lsSet(LS_PRIORITY, String(priority));
+  }, [priority, editing]);
 
   // Tagi i opcja „odwrotna” zostają między fiszkami (i po zamknięciu aplikacji),
   // a niedokończona fiszka nie ginie po przejściu do innej zakładki.
@@ -112,6 +134,11 @@ export default function Creator({ store, onChange, onDone, onBack, active }: Pro
     setAnswer(draft.answer);
     if (seriesTags.current !== null) setTagText(seriesTags.current);
     seriesTags.current = null;
+    if (seriesCat.current) {
+      setCategory(seriesCat.current.category);
+      setPriority(seriesCat.current.priority);
+    }
+    seriesCat.current = null;
   };
 
   const clear = () => {
@@ -128,8 +155,8 @@ export default function Creator({ store, onChange, onDone, onBack, active }: Pro
     setBusy(true);
     try {
       if (editing) {
-        await store.updateCard(editing.id, question, answer, tags);
-        const updated: Added = { ...editing, question: question.trim(), answer: answer.trim(), tags };
+        await store.updateCard(editing.id, question, answer, tags, { category, priority });
+        const updated: Added = { ...editing, question: question.trim(), answer: answer.trim(), tags, category, priority };
         setAdded((list) => list.map((a) => (a.id === editing.id ? updated : a)));
         setExisting((s) => {
           const n = new Set(s);
@@ -141,13 +168,13 @@ export default function Creator({ store, onChange, onDone, onBack, active }: Pro
         stopEdit();
       } else {
         const cards = cardsFromDraft(question, answer, tags, reverse);
-        const r = await store.addCards(cards);
+        const r = await store.addCards(cards, [], toDay(), { category, priority });
         if (r.added === 0) {
           setFlash("Taka fiszka już istnieje");
           return;
         }
         sfx("dodano");
-        const now: Added[] = r.ids.map((id, i) => ({ id, ...cards[i], reverse: i > 0 }));
+        const now: Added[] = r.ids.map((id, i) => ({ id, ...cards[i], reverse: i > 0, category, priority }));
         // Gdy odwrotna była duplikatem, addCards ją pominął – ids ma wtedy tylko pierwszą.
         setAdded((list) => [...now.slice().reverse(), ...list]);
         setExisting((s) => new Set([...s, ...cards.map((c) => questionKey(c.question))]));
@@ -165,6 +192,9 @@ export default function Creator({ store, onChange, onDone, onBack, active }: Pro
 
   const startEdit = (a: Added) => {
     if (seriesTags.current === null) seriesTags.current = tagText;
+    if (seriesCat.current === null) seriesCat.current = { category, priority };
+    setCategory(a.category);
+    setPriority(a.priority);
     setEditing(a);
     setQuestion(a.question);
     setAnswer(a.answer);
@@ -238,6 +268,17 @@ export default function Creator({ store, onChange, onDone, onBack, active }: Pro
           Wzory wpisuj między znakami dolara: <code>$1/2$</code> to ułamek ½, <code>$(a+b)/c$</code>, <code>$x^2$</code>, <code>$\sqrt{'{'}2{'}'}$</code>.
         </p>
         {duplicate && <p className="warn">Fiszka z takim pytaniem już istnieje – zmień pytanie, żeby ją dodać.</p>}
+
+        <div className="creator-cat">
+          <label className="inline">
+            <span>Kategoria <span className="small">– zostaje dla kolejnych fiszek</span></span>
+            <CategorySelect cats={cats} value={category} onChange={setCategory} />
+          </label>
+          <label className="inline creator-prio">
+            <span>Priorytet</span>
+            <PrioritySelect value={priority} onChange={setPriority} />
+          </label>
+        </div>
 
         <div className="creator-tags">
           <label className="inline">

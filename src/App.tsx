@@ -7,9 +7,10 @@ import Study from "./components/Study";
 import CardList from "./components/CardList";
 import ImportView from "./components/ImportView";
 import Creator from "./components/Creator";
-import LearnMenu from "./components/LearnMenu";
-import LearnSetup from "./components/LearnSetup";
+import CategoryBrowser from "./components/CategoryBrowser";
+import LearnSettings from "./components/LearnSettings";
 import Learn from "./components/Learn";
+import { ALL, CatSel } from "./lib/categories";
 import PracticeSetup from "./components/PracticeSetup";
 import Practice from "./components/Practice";
 import Updater from "./components/Updater";
@@ -34,18 +35,23 @@ const THEMES: { id: Theme; icon: string; label: string }[] = [
   { id: "dark", icon: "🌙", label: "Ciemny motyw" },
 ];
 
-export type View = "dashboard" | "learn" | "study" | "learn-setup" | "learn-session" | "practice-setup" | "practice" | "cards" | "import";
+export type View = "dashboard" | "learn" | "learn-session" | "review" | "study" | "practice-setup" | "practice" | "cards" | "import";
 
 // Na telefonie zakładki są na dolnym pasku: ikona + krótka nazwa.
 const NAV: { id: View; label: string; short: string; icon: string }[] = [
   { id: "dashboard", label: "Dziś", short: "Dziś", icon: "🏠" },
   { id: "learn", label: "Nauka", short: "Nauka", icon: "🧠" },
+  { id: "review", label: "Powtórka", short: "Powtórka", icon: "🔁" },
+  { id: "practice-setup", label: "Tryb swobodny", short: "Swobodny", icon: "🔀" },
   { id: "cards", label: "Fiszki", short: "Fiszki", icon: "🗂️" },
   { id: "import", label: "Dodaj fiszki", short: "Dodaj", icon: "➕" },
 ];
 
-function navOf(v: View): View {
-  return v === "study" || v === "learn-setup" || v === "learn-session" || v === "practice-setup" || v === "practice" ? "learn" : v;
+function navOf(v: View, studyFrom: View): View {
+  if (v === "learn-session") return "learn";
+  if (v === "study") return studyFrom;
+  if (v === "practice") return "practice-setup";
+  return v;
 }
 
 export default function App() {
@@ -58,9 +64,14 @@ export default function App() {
   // Telefon: rozwijane menu z kontem i ustawieniami (na komputerze zawsze widoczne w pasku bocznym).
   const [menuOpen, setMenuOpen] = useState(false);
   const [addMode, setAddMode] = useState<"creator" | "csv">("csv");
-  const [studyTags, setStudyTags] = useState<string[]>([]);
-  const [learnTags, setLearnTags] = useState<string[]>([]);
-  const [practice, setPractice] = useState<{ tags: string[]; shuffle: boolean; stars: StarFilter }>({ tags: [], shuffle: true, stars: NO_STAR_FILTER });
+  // Powtórka: z ekranu Dziś (filtr tagów) albo z zakładki Powtórka (kategoria).
+  const [study, setStudy] = useState<{ tags: string[]; sel: CatSel; from: View }>({ tags: [], sel: ALL, from: "dashboard" });
+  const [learnSel, setLearnSel] = useState<CatSel>(ALL);
+  // Poziom drzewa kategorii w Nauce i Powtórce (zostaje po powrocie z sesji).
+  const [learnLevel, setLearnLevel] = useState<string | null>(null);
+  const [reviewLevel, setReviewLevel] = useState<string | null>(null);
+  const [manageCats, setManageCats] = useState(false);
+  const [practice, setPractice] = useState<{ tags: string[]; sel: CatSel; shuffle: boolean; stars: StarFilter }>({ tags: [], sel: ALL, shuffle: true, stars: NO_STAR_FILTER });
   // Licznik zmian – odświeża widoki po imporcie/ocenie.
   const [theme, setTheme] = useState<Theme>(loadTheme);
   const [sound, setSound] = useState(soundsEnabled);
@@ -149,7 +160,7 @@ export default function App() {
   }
 
   const startStudy = (tags: string[]) => {
-    setStudyTags(tags);
+    setStudy({ tags, sel: ALL, from: "dashboard" });
     setView("study");
   };
 
@@ -166,7 +177,7 @@ export default function App() {
         </div>
         <nav className="main-nav">
           {NAV.map((n) => (
-            <button key={n.id} className={navOf(view) === n.id ? "nav active" : "nav"} onClick={() => { setView(n.id); setMenuOpen(false); if (n.id === "import") setAddMode("csv"); }}>
+            <button key={n.id} className={navOf(view, study.from) === n.id ? "nav active" : "nav"} onClick={() => { setView(n.id); setMenuOpen(false); setManageCats(false); if (n.id === "import") setAddMode("csv"); }}>
               <span className="nav-icon" aria-hidden="true">{n.icon}</span>
               <span className="nav-label">{n.label}</span>
               <span className="nav-short">{n.short}</span>
@@ -199,33 +210,49 @@ export default function App() {
         <Updater />
         {/* Klucz = zakładka: przy każdej zmianie ekranu nowa zawartość łagodnie się pojawia. */}
         <div key={view} className="view-anim">
-        {view === "dashboard" && <Dashboard store={store} version={version} onStart={startStudy} onLearn={() => setView("learn-setup")} onImport={() => { setAddMode("csv"); setView("import"); }} onCreate={() => { setAddMode("creator"); setView("import"); }} />}
+        {view === "dashboard" && <Dashboard store={store} version={version} onStart={startStudy} onLearn={() => setView("learn")} onImport={() => { setAddMode("csv"); setView("import"); }} onCreate={() => { setAddMode("creator"); setView("import"); }} />}
         {view === "study" && (
-          <Study store={store} tags={studyTags} onChange={bump} onDone={() => setView("dashboard")} />
+          <Study store={store} tags={study.tags} sel={study.sel} onChange={bump} onDone={() => setView(study.from)} />
         )}
         {view === "learn" && (
-          <LearnMenu store={store} version={version} onReview={() => startStudy([])} onLearn={() => setView("learn-setup")} onFree={() => setView("practice-setup")} />
-        )}
-        {view === "learn-setup" && (
-          <LearnSetup store={store} onBack={() => setView("learn")} onStart={(tags) => { setLearnTags(tags); setView("learn-session"); }} />
+          <CategoryBrowser
+            store={store}
+            version={version}
+            mode="learn"
+            level={learnLevel}
+            onLevel={setLearnLevel}
+            onStart={(sel) => { setLearnSel(sel); setView("learn-session"); }}
+            onManage={() => { setManageCats(true); setView("cards"); }}
+          >
+            <LearnSettings store={store} />
+          </CategoryBrowser>
         )}
         {view === "learn-session" && (
-          <Learn store={store} tags={learnTags} onChange={bump} onDone={() => setView("dashboard")} onBack={() => setView("learn-setup")} />
+          <Learn store={store} sel={learnSel} onChange={bump} onDone={() => setView("dashboard")} onBack={() => setView("learn")} />
+        )}
+        {view === "review" && (
+          <CategoryBrowser
+            store={store}
+            version={version}
+            mode="review"
+            level={reviewLevel}
+            onLevel={setReviewLevel}
+            onStart={(sel) => { setStudy({ tags: [], sel, from: "review" }); setView("study"); }}
+          />
         )}
         {view === "practice-setup" && (
           <PracticeSetup
             store={store}
-            onBack={() => setView("learn")}
-            onStart={(tags, shuffle, stars) => {
-              setPractice({ tags, shuffle, stars });
+            onStart={(tags, shuffle, stars, sel) => {
+              setPractice({ tags, sel, shuffle, stars });
               setView("practice");
             }}
           />
         )}
         {view === "practice" && (
-          <Practice store={store} tags={practice.tags} shuffle={practice.shuffle} stars={practice.stars} onBack={() => setView("practice-setup")} />
+          <Practice store={store} tags={practice.tags} sel={practice.sel} shuffle={practice.shuffle} stars={practice.stars} onBack={() => setView("practice-setup")} />
         )}
-        {view === "cards" && <CardList store={store} version={version} onChange={bump} />}
+        {view === "cards" && <CardList store={store} version={version} onChange={bump} manage={manageCats} onManage={setManageCats} />}
         {view === "import" && (
           <div>
             <div className="panel-head add-head">

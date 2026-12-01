@@ -1,3 +1,4 @@
+import { ALL, CatSel } from "../lib/categories";
 import { useEffect, useState } from "react";
 import { Card, StarFilter, Store } from "../lib/db";
 import TypedAnswer from "./TypedAnswer";
@@ -8,6 +9,8 @@ import RichText from "./RichText";
 interface Props {
   store: Store;
   tags: string[];
+  /** Kategoria (z podkategoriami) albo wszystko. */
+  sel?: CatSel;
   shuffle: boolean;
   stars: StarFilter;
   onBack: () => void;
@@ -23,7 +26,7 @@ function shuffled<T>(arr: T[]): T[] {
 }
 
 /** Nauka bez oceny: przeglądanie fiszek bez wpływu na terminy powtórek i statystyki. */
-export default function Practice({ store, tags, shuffle, stars, onBack }: Props) {
+export default function Practice({ store, tags, sel = ALL, shuffle, stars, onBack }: Props) {
   const [queue, setQueue] = useState<Card[] | null>(null);
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
@@ -38,12 +41,12 @@ export default function Practice({ store, tags, shuffle, stars, onBack }: Props)
   }, [store]);
 
   useEffect(() => {
-    store.practiceCards(tags, stars).then((c) => {
+    store.practiceCards(tags, stars, sel).then((c) => {
       setQueue(shuffle ? shuffled(c) : c);
       setIndex(0);
       setRevealed(false);
     });
-  }, [store, tags, shuffle, stars, round]);
+  }, [store, tags, sel, shuffle, stars, round]);
 
   const card = queue?.[index];
 

@@ -4,9 +4,18 @@ Desktopowa aplikacja do samodzielnej nauki z fiszkami. Dane są na Twoim kompute
 
 ## Funkcje
 
+- **Drzewo kategorii** (0.13.0) – osobne zakładki **Nauka**, **Powtórka** i **Tryb swobodny**. W Nauce wybierasz,
+  z czego się uczysz: „Wszystko” albo kafelek kategorii (np. Matematyka → Algebra liniowa → Macierze); kafelek z
+  podkategoriami schodzi poziom niżej (okruszki i `Esc` wracają). Pod każdą kategorią pasek postępu: nauczone /
+  w nauce / do nauki. Kolejność kategorii = kolejność nauki: pula Nauki (20 fiszek) bierze najpierw fiszki z
+  wcześniejszych kategorii, w środku wg **priorytetu P1–P5** (P1 = najważniejsze). Powtórka – wspólna kolejka z
+  opcjonalnym wyborem kategorii. Kategorie układa się w zakładce Fiszki → „Kategorie” (przeciąganie albo strzałki,
+  zmiana nazwy, podkategorie, usuwanie – fiszki przechodzą poziom wyżej); tam też hurtowe „Przenieś do…” i „Priorytet…”.
+  Kolejność trzymana jest w drzewie, więc wstawienie kategorii pomiędzy istniejące nie zmienia żadnej fiszki.
+  Tagi zostają (przekrojowe), fiszki sprzed 0.13.0 są w „Bez kategorii”. Bez dziennego limitu nowych fiszek.
 - **Ekran powitalny przy pierwszym uruchomieniu** (tylko na pustej bazie): wybór konta (logowanie Google
   albo lokalnie), motyw (ciemny – domyślny, jasny, systemowy), pierwsze fiszki (import CSV lub kreator) i tempo nauki
-  (nowe fiszki dziennie, docelowa skuteczność).
+  (docelowa skuteczność).
 - **Logowanie przez Google** (opcjonalne, aplikacja działa też bez konta) – na ekranie powitalnym albo przyciskiem
   „Zaloguj się” w pasku bocznym. Strona logowania otwiera się w przeglądarce systemowej, po zalogowaniu w pasku
   widać nazwę, e-mail i zdjęcie konta oraz „Wyloguj się”. Sesja przetrwa restart.
@@ -17,18 +26,21 @@ Desktopowa aplikacja do samodzielnej nauki z fiszkami. Dane są na Twoim kompute
   do odpowiedzi, `Ctrl+Enter` zapisuje i czyści pola pod kolejną fiszkę. Tagi zostają między fiszkami, ostrzeżenie o
   duplikacie od razu przy wpisywaniu, opcja „dodaj też odwrotną” (np. przy słówkach) i lista ostatnio dodanych z
   możliwością poprawienia lub usunięcia.
-- **Import fiszek z CSV** w formacie `pytanie,odpowiedź` (opcjonalnie trzecia kolumna z tagami: `biologia|komórka`).
-  Plik można wygenerować w ChatGPT lub Claude: gotowy prompt do skopiowania i przyciski otwierające czat w przeglądarce.
+- **Import fiszek z CSV** w formacie `pytanie,odpowiedź` (opcjonalnie trzecia kolumna z tagami: `biologia|komórka`)
+  albo z nagłówkiem `pytanie,odpowiedź,ścieżka,priorytet,tagi` (ścieżka np. `Matematyka/Ułamki`, priorytet `P1`–`P5`).
+  Plik można wygenerować w ChatGPT lub Claude: gotowy prompt do skopiowania (z listą Twoich kategorii – AI dopasowuje
+  fiszki do drzewa, układa nowe kategorie od podstaw i ustawia priorytet) i przyciski otwierające czat w przeglądarce.
+  Przed importem podgląd drzewa: nowe kategorie można przesunąć strzałkami, istniejące zostają na swoim miejscu.
   Separator (przecinek, średnik, tabulator) jest wykrywany automatycznie, działają cudzysłowy i pola wieloliniowe,
   nagłówek jest pomijany, duplikaty pytań są pomijane. Podgląd przed importem i możliwość dodania tagów do całego pliku.
 - **Samoocena 1–5 gwiazdek** po odsłonięciu odpowiedzi (klawisze: `Spacja` – pokaż odpowiedź, `1`–`5` – ocena).
   Przy każdej gwiazdce widać, kiedy fiszka wróci.
 - **Algorytm powtórek FSRS** wyznacza dzień kolejnego pokazu, z ustawianą **docelową skutecznością** (domyślnie 90%) – szczegóły niżej.
 - **Eksport fiszek do CSV** – w zakładce Fiszki: zaznaczone fiszki albo wszystkie z bieżącego filtra, w formacie
-  zgodnym z importem (`pytanie,odpowiedź,tagi`, tagi rozdzielone `|`).
+  zgodnym z importem: `pytanie,odpowiedź,ścieżka,priorytet,tagi` + stan FSRS `termin,stabilność,trudność,ostatnia_powtórka,powtórki,pomyłki`
+  i `etap` (`Nauka 2/3` / `Powtórka`). Puste pola FSRS = nowa fiszka. Fiszka z wypełnionym stanem po imporcie idzie
+  prosto do Powtórki z zachowanym terminem (także przy pustym `etap`), do Nauki tylko przy `etap` = `Nauka …`.
 - **Aktualizacje bez instalatora** – pasek postępu pobierania w aplikacji, cicha instalacja w tle i automatyczny restart.
-- **Limit nowych fiszek dziennie** – w zakładce Nauka suwak od 0 do wszystkich i pole na własną liczbę.
-  Powtórki już poznanych fiszek nie mają limitu.
 - **Wpisywanie odpowiedzi** (opcjonalne, przełącznik w zakładce Nauka) – przed odsłonięciem wpisujesz odpowiedź,
   potem widzisz ją obok poprawnej z oznaczeniem: zgadza się / prawie (np. brak polskich znaków) / inaczej.
 - **Ekran „Dziś”** – plan na dziś z pierścieniem postępu i szacowanym czasem („Zostało 24 fiszki · ok. 6 min”),
@@ -40,7 +52,7 @@ Desktopowa aplikacja do samodzielnej nauki z fiszkami. Dane są na Twoim kompute
 - Wyszukiwarka, dodawanie/edycja/usuwanie fiszek.
 - **Zaznaczanie wielu fiszek** – „Zaznacz wszystkie” (w obrębie bieżącego filtra), usuwanie i **usypianie** zaznaczonych.
   Uśpione fiszki nie pojawiają się w żadnej sesji nauki; można je obudzić (filtr „Uśpione”).
-- **Nauka bez oceny** – w zakładce Nauka: wybór tagów (domyślnie „Wszystko”), przeglądanie fiszek bez gwiazdek,
+- **Tryb swobodny** (nauka bez oceny) – osobna zakładka: wybór kategorii i tagów (domyślnie „Wszystko”), przeglądanie fiszek bez gwiazdek,
   bez wpływu na terminy powtórek, serię i statystyki. Opcjonalnie tylko fiszki ze **średnią gwiazdek poniżej progu**
   (np. poniżej 2★), żeby pomijać to, co już umiesz; fiszki jeszcze nieocenione można włączyć lub wyłączyć.
 - **Średnia gwiazdek każdej fiszki** – liczona z całej historii ocen (widoczna na liście Fiszki).
@@ -158,7 +170,9 @@ uruchomieniu/zalogowaniu, kilka sekund po każdej zmianie, co 5 minut, po powroc
 
 Dane w Firestore:
 
-- `users/{uid}` – ustawienia nauki (`settings`, `settingsUpdatedAt`) i dni serii (`streakDays`),
+- `users/{uid}` – ustawienia nauki (`settings`, `settingsUpdatedAt`), dni serii (`streakDays`) i drzewo kategorii
+  (`categories`: uid → nazwa, rodzic, pozycja, czas zmiany, nagrobek po usunięciu; każda kategoria scalana osobno,
+  ta sama nazwa pod tym samym rodzicem z dwóch urządzeń = jedna kategoria),
 - `users/{uid}/cards/{id fiszki}` – treść, tagi, stan FSRS, etap Nauka/Powtórka i cała historia ocen fiszki;
   `syncedAt` (czas serwera) pozwala pobierać tylko zmiany od ostatniej synchronizacji.
 
