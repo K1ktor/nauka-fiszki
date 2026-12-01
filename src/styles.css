@@ -260,7 +260,6 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); ou
   button.primary, button.big, .nav, .menu-btn { min-height: 2.6rem; }
   input, textarea, select { font-size: 16px; }
 }
-}
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .avg-star { color: var(--star); }
