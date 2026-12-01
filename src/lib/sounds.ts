@@ -11,8 +11,7 @@ export type Sfx =
   | "ocena_dobra" // ocena 4–5★
   | "nauczona" // fiszka przeszła z Nauki do Powtórki
   | "koniec_sesji" // koniec sesji nauki / powtórki / swobodnej
-  | "dodano" // dodanie lub import fiszek
-  | "przerwa"; // okienko z propozycją przerwy (dzienny limit)
+  | "dodano"; // dodanie lub import fiszek
 
 const files = import.meta.glob("../assets/dzwieki/*.{mp3,ogg,wav}", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 
