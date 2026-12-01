@@ -152,7 +152,10 @@ export default function ImportView({ store, onImported }: Props) {
             </button>
           </div>
         </div>
-        <pre className="example ai-prompt">{prompt}</pre>
+        <details className="ai-prompt-fold">
+          <summary>Pokaż prompt</summary>
+          <pre className="example ai-prompt">{prompt}</pre>
+        </details>
         <div className="ai-foot">
           <button onClick={copyPrompt}>📋 Kopiuj prompt</button>
           <span className="muted small">{aiNote ?? "Przyciski czatów też kopiują prompt. Wynik z czatu wklej w pole poniżej."}</span>
