@@ -725,3 +725,8 @@ button.link.app-version:hover { color: var(--accent); }
   .cat-tile { padding: 0.8rem; min-height: 6rem; }
   .cat-name { font-size: 0.95rem; }
 }
+
+/* Strzałka wstecz w trakcie sesji Nauki/Powtórki – powrót do wyboru kategorii. */
+.study-top { display: flex; align-items: center; gap: 0.8rem; }
+.study-top .progress { flex: 1; }
+.study-back { position: static; flex: none; }
