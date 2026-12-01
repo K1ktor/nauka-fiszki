@@ -265,7 +265,7 @@ export default function Learn({ store, tags, onChange, onDone, onBack }: Props) 
                 <b>{STAR_LABELS[hover]}</b> · {hint(card, hover)}
               </>
             ) : (
-              <span className="muted">Kliknij gwiazdkę lub naciśnij 1–5 · 4–5★ wypełnia kółko</span>
+              <span className="muted">Kliknij gwiazdkę<span className="keys-only"> lub naciśnij 1–5</span> · 4–5★ wypełnia kółko</span>
             )}
           </div>
         </div>

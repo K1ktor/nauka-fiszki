@@ -6,6 +6,9 @@
 //! 2. otwiera stronę logowania Google w domyślnej przeglądarce (z PKCE i losowym `state`),
 //! 3. Google przekierowuje przeglądarkę z powrotem na 127.0.0.1 z jednorazowym kodem,
 //! 4. kod jest wymieniany na `id_token`, który front przekazuje do Firebase (signInWithCredential).
+//!
+//! Na Androidzie działa to tak samo: Chrome w telefonie łączy się z 127.0.0.1, czyli z serwerem tej
+//! aplikacji na tym samym urządzeniu. Strona „Zalogowano” ma wtedy przycisk powrotu do aplikacji.
 
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use sha2::{Digest, Sha256};
@@ -99,15 +102,23 @@ fn parse_callback(request_line: &str, expected_state: &str) -> Callback {
 
 fn respond(stream: &mut TcpStream, ok: bool) {
     let (title, text) = if ok {
-        ("Zalogowano", "Zalogowano w Fiszkach. Możesz zamknąć tę kartę i wrócić do aplikacji.")
+        ("Zalogowano", "Zalogowano w Fiszkach. Możesz wrócić do aplikacji.")
     } else {
-        ("Nie zalogowano", "Logowanie zostało przerwane. Możesz zamknąć tę kartę i wrócić do aplikacji.")
+        ("Nie zalogowano", "Logowanie zostało przerwane. Możesz wrócić do aplikacji.")
+    };
+    // Na telefonie karta przeglądarki zasłania aplikację – dajemy przycisk, który do niej wraca.
+    let back = if cfg!(target_os = "android") {
+        "<p><a class=\"btn\" href=\"intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=pl.fiszki.nauka;end\">Wróć do Fiszek</a></p>"
+    } else {
+        ""
     };
     let body = format!(
-        "<!doctype html><html lang=\"pl\"><head><meta charset=\"utf-8\"><title>{title} – Fiszki</title>\
+        "<!doctype html><html lang=\"pl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
+         <title>{title} – Fiszki</title>\
          <style>body{{font-family:system-ui,sans-serif;background:#14161c;color:#e8e9ee;display:grid;place-items:center;height:100vh;margin:0}}\
-         div{{text-align:center;max-width:420px;padding:24px}}b{{color:#8ab4ff;font-size:40px}}</style></head>\
-         <body><div><b>◆</b><h2>{title}</h2><p>{text}</p></div></body></html>"
+         div{{text-align:center;max-width:420px;padding:24px}}b{{color:#8ab4ff;font-size:40px}}\
+         .btn{{display:inline-block;margin-top:12px;padding:12px 28px;border-radius:10px;background:#4f46e5;color:#fff;text-decoration:none;font-weight:600}}</style></head>\
+         <body><div><b>◆</b><h2>{title}</h2><p>{text}</p>{back}</div></body></html>"
     );
     let resp = format!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
@@ -165,7 +176,7 @@ async fn exchange_code(code: &str, verifier: &str, redirect_uri: &str, secret: &
         .append_pair("grant_type", "authorization_code")
         .append_pair("redirect_uri", redirect_uri)
         .finish();
-    let resp = reqwest::Client::new()
+    let resp = http_client()?
         .post(TOKEN_URL)
         .header("Content-Type", "application/x-www-form-urlencoded")
         .body(body)
@@ -182,6 +193,19 @@ async fn exchange_code(code: &str, verifier: &str, redirect_uri: &str, secret: &
     Err(format!("Google nie wydał tokenu: {err}"))
 }
 
+/// Klient HTTPS. Na komputerze sprawdza certyfikaty systemem, na Androidzie wbudowaną listą
+/// głównych urzędów (systemowy weryfikator wymagałby tam dodatkowej biblioteki Javy).
+fn http_client() -> Result<reqwest::Client, String> {
+    let builder = reqwest::Client::builder();
+    #[cfg(target_os = "android")]
+    let builder = builder.tls_certs_only(
+        webpki_root_certs::TLS_SERVER_ROOT_CERTS
+            .iter()
+            .filter_map(|c| reqwest::Certificate::from_der(c.as_ref()).ok()),
+    );
+    builder.build().map_err(|e| format!("Nie udało się przygotować połączenia: {e}"))
+}
+
 struct RunningGuard;
 impl Drop for RunningGuard {
     fn drop(&mut self) {
@@ -191,7 +215,7 @@ impl Drop for RunningGuard {
 
 /// Pełne logowanie: otwiera przeglądarkę i zwraca `id_token` Google (albo błąd „cancelled”).
 #[tauri::command]
-pub async fn google_sign_in() -> Result<String, String> {
+pub async fn google_sign_in(app: tauri::AppHandle) -> Result<String, String> {
     let Some(secret) = CLIENT_SECRET.filter(|s| !s.is_empty()) else {
         return Err("Ta wersja aplikacji została zbudowana bez klucza logowania Google (GOOGLE_CLIENT_SECRET).".into());
     };
@@ -206,7 +230,7 @@ pub async fn google_sign_in() -> Result<String, String> {
     let redirect_uri = format!("http://127.0.0.1:{port}");
     let verifier = random_token(48)?;
     let state = random_token(24)?;
-    crate::open_in_browser(&auth_url(&redirect_uri, &state, &pkce_challenge(&verifier)))?;
+    crate::open_in_browser(&app, &auth_url(&redirect_uri, &state, &pkce_challenge(&verifier)))?;
 
     let wait_state = state.clone();
     let code = tauri::async_runtime::spawn_blocking(move || wait_for_code(&listener, &wait_state))

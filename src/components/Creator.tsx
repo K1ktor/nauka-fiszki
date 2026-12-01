@@ -282,7 +282,7 @@ export default function Creator({ store, onChange, onDone, onBack, active }: Pro
         </div>
         {added.length === 0 ? (
           <p className="muted small">
-            Wpisz pytanie, naciśnij <kbd className="plain">Tab</kbd>, wpisz odpowiedź i <kbd className="plain">{MOD}+Enter</kbd>. Nowe
+            <span className="keys-only">Wpisz pytanie, naciśnij <kbd className="plain">Tab</kbd>, wpisz odpowiedź i <kbd className="plain">{MOD}+Enter</kbd>. </span>Nowe
             fiszki pojawią się tutaj – możesz je od razu poprawić albo usunąć.
           </p>
         ) : (

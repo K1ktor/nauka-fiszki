@@ -78,7 +78,7 @@ export default function AccountBox({ account, sync, onSyncNow }: Props) {
         {sync && <SyncLine sync={sync} onSyncNow={onSyncNow} />}
         {confirmOut ? (
           <div className="account-confirm">
-            <span className="small muted">Wylogować? Fiszki zostają na tym komputerze i w chmurze.</span>
+            <span className="small muted">Wylogować? Fiszki zostają na tym urządzeniu i w chmurze.</span>
             <div className="account-actions">
               <button onClick={() => setConfirmOut(false)}>Nie</button>
               <button className="primary" onClick={() => { setConfirmOut(false); signOutGoogle(); }}>Wyloguj</button>

@@ -1,3 +1,4 @@
+import { isAndroid } from "../lib/drivers";
 import { useState } from "react";
 import { DEFAULT_SETTINGS, Store } from "../lib/db";
 import { MAX_RETENTION, MIN_RETENTION } from "../lib/scheduler";
@@ -127,14 +128,14 @@ export default function Onboarding({ store, account, onDone, theme, onTheme }: P
                 </button>
               )}
               <button className="onb-option" onClick={() => go(1)}>
-                <span className="onb-option-icon">💻</span>
+                <span className="onb-option-icon">{isAndroid() ? "📱" : "💻"}</span>
                 <b>Kontynuuj lokalnie</b>
-                <span className="muted small">Bez konta. Fiszki zostają tylko na tym komputerze.</span>
+                <span className="muted small">Bez konta. Fiszki zostają tylko na tym urządzeniu.</span>
               </button>
             </div>
             <p className="muted small onb-note">
               Z kontem Google fiszki i postępy zapisują się w chmurze, więc nie przepadną i będą dostępne na innych urządzeniach.
-              Jeśli Ci na tym nie zależy, kontynuuj lokalnie – fiszki zostaną tylko na tym komputerze. Zalogować się możesz też później.
+              Jeśli Ci na tym nie zależy, kontynuuj lokalnie – fiszki zostaną tylko na tym urządzeniu. Zalogować się możesz też później.
             </p>
           </div>
         )}

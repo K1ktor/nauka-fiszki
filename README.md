@@ -193,6 +193,22 @@ Firestore Database → Reguły → Opublikuj.
 
 Repozytorium musi być publiczne – z prywatnego aplikacja nie pobierze aktualizacji.
 
+## Android
+
+Ta sama aplikacja działa na telefonie (Tauri 2, projekt Android w `src-tauri/gen/android`).
+
+- **Instalacja:** pobierz `Fiszki-android.apk` z najnowszego wydania na GitHub Releases i otwórz go na telefonie
+  (Android zapyta o zgodę na instalowanie aplikacji spoza Sklepu Play).
+- **Aktualizacje:** aplikacja sprawdza przy starcie najnowsze wydanie i proponuje pobranie nowego APK. Instalacja „na wierzch”
+  zachowuje fiszki – pod warunkiem, że każda wersja jest podpisana tym samym kluczem.
+- **Logowanie Google:** tak samo jak na komputerze – strona Google otwiera się w przeglądarce telefonu, a po zalogowaniu
+  przycisk „Wróć do Fiszek” przenosi z powrotem do aplikacji.
+- **Układ:** na wąskim ekranie zakładki są na dolnym pasku, a konto, motyw i dźwięki pod przyciskiem ☰ w prawym górnym rogu.
+- **Budowanie:** workflow `.github/workflows/android.yml` (przy każdym PR – APK w „Artifacts”; przy wydaniu – dołączany do wydania).
+  Lokalnie: Android Studio + NDK, `npm run tauri android build -- --apk`.
+- **Klucz podpisu:** sekrety repozytorium `ANDROID_KEYSTORE` (plik `.jks` zakodowany base64, alias `fiszki`) i `ANDROID_KEY_PASSWORD`.
+  Klucza nie wolno zgubić ani wymienić – telefony z zainstalowanymi Fiszkami przyjmą aktualizację tylko z tym samym podpisem.
+
 ## Przykładowy plik
 
 `przyklady/przyklad-fiszki.csv` – 10 fiszek do przetestowania importu.

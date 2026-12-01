@@ -1,5 +1,45 @@
 import { useEffect, useState } from "react";
-import { isTauri } from "../lib/drivers";
+import { isAndroid, isTauri } from "../lib/drivers";
+import { openExternal } from "../lib/external";
+import { isNewer } from "../lib/version";
+
+/** Najnowsza wersja na Androida (plik APK dołączany do każdego wydania na GitHubie). */
+export const ANDROID_APK_URL = "https://github.com/K1ktor/nauka-fiszki/releases/latest/download/Fiszki-android.apk";
+const LATEST_RELEASE_API = "https://api.github.com/repos/K1ktor/nauka-fiszki/releases/latest";
+
+/**
+ * Android nie ma automatycznych aktualizacji: sprawdzamy najnowsze wydanie na GitHubie
+ * i proponujemy pobranie nowego APK (instalacja „na wierzch” zachowuje fiszki).
+ */
+function AndroidUpdater() {
+  const [latest, setLatest] = useState<string | null>(null);
+  useEffect(() => {
+    (async () => {
+      try {
+        const { getVersion } = await import("@tauri-apps/api/app");
+        const [current, res] = await Promise.all([getVersion(), fetch(LATEST_RELEASE_API)]);
+        if (!res.ok) return;
+        const rel = (await res.json()) as { tag_name?: string; assets?: { name: string }[] };
+        const hasApk = rel.assets?.some((a) => a.name === "Fiszki-android.apk");
+        if (rel.tag_name && hasApk && isNewer(rel.tag_name, current)) setLatest(rel.tag_name.replace(/^v/, ""));
+      } catch (e) {
+        console.warn("Sprawdzanie aktualizacji nie powiodło się:", e);
+      }
+    })();
+  }, []);
+  if (!latest) return null;
+  return (
+    <div className="update-bar" role="status">
+      <span>
+        Dostępna nowa wersja <b>{latest}</b>.
+      </span>
+      <span className="update-actions">
+        <button className="primary" onClick={() => openExternal(ANDROID_APK_URL).catch(() => {})}>Pobierz</button>
+        <button onClick={() => setLatest(null)}>Później</button>
+      </span>
+    </div>
+  );
+}
 
 type State =
   | { kind: "idle" }
@@ -16,6 +56,11 @@ type Update = Awaited<ReturnType<typeof import("@tauri-apps/plugin-updater").che
  * cicha instalacja (bez okna instalatora, installMode "quiet") i automatyczne ponowne uruchomienie.
  */
 export default function Updater() {
+  if (isTauri() && isAndroid()) return <AndroidUpdater />;
+  return <DesktopUpdater />;
+}
+
+function DesktopUpdater() {
   const [state, setState] = useState<State>({ kind: "idle" });
   const [update, setUpdate] = useState<Update>(null);
 
