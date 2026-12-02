@@ -939,7 +939,6 @@ button .ic + .btn-label, button .btn-label + .ic { margin-left: 0.4em; }
   .side-label { margin-bottom: 0.4rem; font-size: 0.68rem; }
   .q { font-size: 1.35rem; }
   .a { font-size: 1.15rem; }
-  .reveal { align-self: stretch; }
   .rating { gap: 0.35rem; }
   .rating-q { font-size: 0.95rem; }
   .rating .stars { width: 100%; justify-content: space-between; gap: 0; }
