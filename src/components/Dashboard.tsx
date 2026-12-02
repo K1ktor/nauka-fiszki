@@ -141,10 +141,6 @@ export default function Dashboard({ store, version, onStart, onLearn, onImport, 
 
       <section className="panel plan">
         <PlanRing done={reviewedToday} total={plan} />
-        <div className="plan-strip">
-          <div className="plan-strip-head"><span>Plan na dziś</span><b>{reviewedToday}<span className="muted">/{plan}</span></b></div>
-          <div className="progress"><div className="progress-bar" style={{ width: `${plan ? Math.min(100, (reviewedToday / plan) * 100) : 100}%` }} /></div>
-        </div>
         <div className="plan-modes">
           <div className="plan-mode">
             <div className="plan-mode-body">

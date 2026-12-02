@@ -826,7 +826,7 @@ button .ic + .btn-label, button .btn-label + .ic { margin-left: 0.4em; }
 .onb-option-icon .ic { color: var(--accent); }
 .know-row .link { display: inline-flex; align-items: center; gap: 0.3rem; }
 .due .ic { width: 0.9em; height: 0.9em; }
-.mobile-only, .plan-strip { display: none; }
+.mobile-only { display: none; }
 
 /* Sesja: wstecz · pasek · licznik w jednej linii; pod spodem krótka linia z kategorią i tagami. */
 .study-count { flex: none; font-size: 0.85rem; font-weight: 650; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 2.6rem; text-align: right; }
@@ -865,24 +865,17 @@ button .ic + .btn-label, button .btn-label + .ic { margin-left: 0.4em; }
   .main-nav .nav.active .nav-icon { background: var(--accent-soft); }
   .main-nav .nav-icon .ic { width: 1.35rem; height: 1.35rem; }
 
-  /* Dziś: data obok tytułu, cienki pasek planu zamiast dużego pierścienia. */
+  /* Dziś: plan = samo kółko i obok dwa przyciski (Powtarzaj, Ucz się), bez opisów i tagów. */
   .dash-title { display: inline-block; margin: 0 0.6rem 0.8rem 0; }
   .dash-date { display: inline; margin: 0; font-size: 0.9rem; }
-  .plan { gap: 0.7rem; align-items: stretch; }
-  .plan .ring { display: none; }
-  .plan-strip { display: flex; flex-direction: column; gap: 0.4rem; }
-  .plan-strip-head { display: flex; justify-content: space-between; align-items: baseline; font-weight: 650; }
-  .plan-strip-head b { font-size: 1.05rem; }
+  .plan { flex-direction: row; align-items: center; gap: 1rem; }
+  .plan .ring { width: 7rem; height: 7rem; }
+  .plan .ring-c b { font-size: 1.6rem; }
+  .plan .ring-c small { font-size: 0.65rem; }
   .plan-modes { gap: 0.6rem; }
-  .plan-mode { padding: 0.7rem 0.8rem; gap: 0.6rem 0.8rem; }
-  .plan-mode-title { font-size: 1rem; }
-  .plan-mode-btn.big { padding: 0.55rem 0.9rem; font-size: 0.95rem; white-space: nowrap; }
-  .plan-tags .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -0.8rem; padding: 0 0.8rem; }
-  .plan-tags .chips::-webkit-scrollbar { display: none; }
-  .plan-tags .chips.chips-scroll { flex-wrap: wrap; overflow-x: hidden; margin: 0; padding: 0; }
-  .plan-tags .chip { background: var(--surface); }
-  .plan-tags .chip.on { background: var(--accent-soft); }
-  .plan-tags .chip { flex: none; white-space: nowrap; padding: 0.25rem 0.65rem; font-size: 0.8rem; }
+  .plan-mode { padding: 0; background: none; }
+  .plan-mode-body, .plan-tags { display: none; }
+  .plan-mode-btn, .plan-mode-btn.big { width: 100%; padding: 0.7rem 0.8rem; font-size: 1rem; white-space: nowrap; }
   .streak-row { flex-direction: row; align-items: flex-start; gap: 0.8rem; }
   .streak-n { font-size: 2rem; }
   .streak-note { font-size: 0.8rem; }
