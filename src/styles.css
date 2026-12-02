@@ -923,12 +923,13 @@ button .ic + .btn-label, button .btn-label + .ic { margin-left: 0.4em; }
   /* Sesja nauki: mniej tekstu, wszystko w jednej linii, przyciski bez łamania. */
   /* Sesja wypełnia ekran: fiszka rośnie, a przycisk/ocena zawsze siedzą na dole, w tym samym miejscu. */
   .study {
-    padding-top: 0; gap: 0.75rem;
+    padding-top: 0; padding-bottom: 1.8rem; gap: 0.75rem;
     min-height: calc(100dvh - 9.2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   }
-  .study > .flashcard { flex: 1 0 auto; }
-  .study > .rating, .study > .reveal { min-height: 7.6rem; justify-content: flex-end; margin-top: 0.4rem; }
-  .study > .reveal { min-height: 3.4rem; margin-top: 4.6rem; }
+  .study > .flashcard { flex: none; min-height: 12rem; }
+  /* Fiszka ma naturalną wysokość; ocena/przycisk są dosunięte do dołu ekranu (pusta przestrzeń między nimi). */
+  .study > .rating, .study > .reveal, .study > .practice-nav { margin-top: auto; }
+  .study > .rating { min-height: 7.6rem; justify-content: flex-end; }
   .know-row { min-height: 1.6rem; }
   .study-top { gap: 0.6rem; }
   .study-meta { font-size: 0.78rem; justify-content: flex-start; }
