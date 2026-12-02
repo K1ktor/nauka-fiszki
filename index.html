@@ -4,6 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Fiszki</title>
+    <!-- Uwaga: tauri.conf.json ma dangerousDisableAssetCspModification: ["style-src"]. Bez tego Tauri dopisuje
+         nonce do style-src za ten <style>, przeglądarka ignoruje wtedy 'unsafe-inline' i blokuje atrybuty
+         style="" w HTML z KaTeX – wzory się rozjeżdżają (indeksy, ułamki, macierze). -->
     <!-- Ciemne tło od pierwszej klatki, zanim wczytają się style i ekran ładowania (bez białego błysku). -->
     <style>html { background: #141413; color-scheme: dark; }</style>
   </head>
