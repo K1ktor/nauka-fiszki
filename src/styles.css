@@ -891,6 +891,7 @@ button .ic + .btn-label, button .btn-label + .ic { margin-left: 0.4em; }
   /* Wybór kategorii: układ jak wcześniej, pod paskiem kafelka tylko x/y. */
   .meta-long { display: none; }
   .meta-short { display: inline; }
+  .cat-meta { text-align: center; }
   .all-done { padding: 0.8rem 0.5rem 1rem; }
   .practice-setup .panel { padding: 0.8rem; }
   .practice-opts { gap: 0.5rem 1rem; }

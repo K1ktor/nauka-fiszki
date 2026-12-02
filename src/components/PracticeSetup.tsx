@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, StarFilter, Store, matchesStarFilter } from "../lib/db";
 import { CatSel } from "../lib/categories";
 import CategoryBrowser from "./CategoryBrowser";
+import { IconText } from "./Icon";
 
 const THRESHOLDS = [1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
 const fmt = (n: number) => n.toLocaleString("pl-PL", { maximumFractionDigits: 1 });
@@ -52,7 +53,8 @@ export default function PracticeSetup({ store, version, level, onLevel, onStart 
     <CategoryBrowser store={store} version={version} mode="practice" level={level} onLevel={onLevel} filter={filter} onStart={(sel) => onStart(chosen, shuffle, stars, sel)}>
       <div className="practice-setup">
         <p className="muted mode-lead hint-text">Przeglądanie fiszek bez ocen. Nie zmienia terminów ani statystyk.</p>
-        <section className="panel">
+        <details className="panel settings-fold practice-fold">
+          <summary><IconText icon="settings">Ustawienia przeglądu</IconText></summary>
           <div className="practice-opts">
             <label className="check normal">
               <input type="checkbox" checked={shuffle} onChange={(e) => setShuffle(e.target.checked)} />
@@ -99,7 +101,7 @@ export default function PracticeSetup({ store, version, level, onLevel, onStart 
               </div>
             </>
           )}
-        </section>
+        </details>
       </div>
     </CategoryBrowser>
   );
