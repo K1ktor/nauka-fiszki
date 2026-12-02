@@ -36,6 +36,8 @@ interface Stats {
   segments: Segment[];
   /** Krótki opis pod paskiem. */
   meta: string;
+  /** Krótka wersja na telefon: samo x/y. */
+  short: string;
   /** Nauka: wszystkie fiszki kategorii są już w Powtórce. */
   learned: boolean;
 }
@@ -79,6 +81,7 @@ function statsFor(mode: BrowserMode, list: Card[], today: DayString, reviewed: S
         { cls: "m-new", n: total - inReview, label: "jeszcze w Nauce" },
       ],
       meta: learned ? `${total}/${total} w Powtórce` : `${count} do nauki · ${inReview}/${total} w Powtórce`,
+      short: `${inReview}/${total}`,
     };
   }
   if (mode === "review") {
@@ -92,6 +95,7 @@ function statsFor(mode: BrowserMode, list: Card[], today: DayString, reviewed: S
         { cls: "m-new", n: left, label: "do powtórzenia dziś" },
       ],
       meta: `${count} do powtórki · ${done}/${done + left} powtórzone dziś`,
+      short: `${done}/${done + left}`,
     };
   }
   const p = stageProgress(list);
@@ -106,6 +110,7 @@ function statsFor(mode: BrowserMode, list: Card[], today: DayString, reviewed: S
       { cls: "m-new", n: p.fresh, label: "nowe" },
     ],
     meta: `${fiszek(active)} · ${p.mastered} nauczone`,
+    short: `${p.mastered}/${active}`,
   };
 }
 
@@ -257,10 +262,10 @@ export default function CategoryBrowser({ store, version, mode, level, onLevel, 
                   {t.learned ? (
                     <span className="cat-meta small cat-learned">
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-                      Nauczone <span className="muted">· {t.meta}</span>
+                      Nauczone <span className="muted">· <span className="meta-long">{t.meta}</span><span className="meta-short">{t.short}</span></span>
                     </span>
                   ) : (
-                    <span className="cat-meta muted small">{t.meta}</span>
+                    <span className="cat-meta muted small"><span className="meta-long">{t.meta}</span><span className="meta-short">{t.short}</span></span>
                   )}
                 </button>
               ))}

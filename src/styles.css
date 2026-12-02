@@ -826,7 +826,7 @@ button .ic + .btn-label, button .btn-label + .ic { margin-left: 0.4em; }
 .onb-option-icon .ic { color: var(--accent); }
 .know-row .link { display: inline-flex; align-items: center; gap: 0.3rem; }
 .due .ic { width: 0.9em; height: 0.9em; }
-.mobile-only { display: none; }
+.mobile-only, .meta-short { display: none; }
 
 /* Sesja: wstecz · pasek · licznik w jednej linii; pod spodem krótka linia z kategorią i tagami. */
 .study-count { flex: none; font-size: 0.85rem; font-weight: 650; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 2.6rem; text-align: right; }
@@ -888,17 +888,9 @@ button .ic + .btn-label, button .btn-label + .ic { margin-left: 0.4em; }
   .m-tile { padding: 0.6rem 0.7rem; }
   .m-tile b { font-size: 1.35rem; }
 
-  /* Wybór kategorii (Nauka / Powtórka / Swobodny). */
-  .cat-crumbs { min-height: 0; margin-bottom: 0.2rem; }
-  .cat-mode { display: none; }
-  .cat-head h1 { margin: 0.1rem 0 0.8rem; }
-  .cat-up { width: 2.2rem; height: 2.2rem; }
-  .cat-all { gap: 0.45rem; }
-  .cat-all-btn, .cat-all .cat-bar { width: 100%; min-width: 0; }
-  .cat-all-btn { flex-direction: row; justify-content: space-between; align-items: baseline; padding: 0.75rem 1.1rem; font-size: 1.05rem; }
-  .cat-sep { margin: 0.9rem 0; }
-  .cat-tile { gap: 0.5rem; min-height: 0; padding: 0.75rem; }
-  .cat-legend { margin: 0.9rem 0 0.6rem; gap: 0.3rem 0.8rem; font-size: 0.75rem; }
+  /* Wybór kategorii: układ jak wcześniej, pod paskiem kafelka tylko x/y. */
+  .meta-long { display: none; }
+  .meta-short { display: inline; }
   .all-done { padding: 0.8rem 0.5rem 1rem; }
   .practice-setup .panel { padding: 0.8rem; }
   .practice-opts { gap: 0.5rem 1rem; }
