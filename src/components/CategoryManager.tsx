@@ -1,3 +1,4 @@
+import Icon from "./Icon";
 import { DragEvent, useEffect, useMemo, useState } from "react";
 import { Card, Store } from "../lib/db";
 import { Category, childrenOf, descendants, flatTree, UNCATEGORIZED_NAME } from "../lib/categories";
@@ -134,11 +135,11 @@ export default function CategoryManager({ store, cats, cards, onChange, onClose,
       <div className="panel-head">
         <h2>Kategorie</h2>
         <div className="head-actions">
-          <button onClick={() => setAdding({ parent: null, name: "" })}>+ Nowa kategoria</button>
-          <button className="link" onClick={onClose}>zamknij</button>
+          <button className="ic-text" onClick={() => setAdding({ parent: null, name: "" })}><Icon name="plus" /> Nowa kategoria</button>
+          <button className="cm-close" onClick={onClose} title="Zamknij" aria-label="Zamknij"><Icon name="close" /></button>
         </div>
       </div>
-      <p className="muted small">
+      <p className="muted small hint-text">
         Kolejność na liście = kolejność nauki. Przeciągnij kategorię nad/pod inną, żeby zmienić kolejność, albo na jej środek,
         żeby zrobić z niej podkategorię. Strzałki robią to samo. Usunięcie kategorii przenosi jej fiszki i podkategorie poziom wyżej.
       </p>
@@ -210,18 +211,18 @@ export default function CategoryManager({ store, cats, cards, onChange, onClose,
                   {counts.total.get(cat.uid) ?? 0} {kids > 0 && (counts.own.get(cat.uid) ?? 0) > 0 ? `(${counts.own.get(cat.uid)} tu)` : ""}
                 </button>
                 <span className="cm-actions">
-                  <button title="W górę" aria-label="W górę" disabled={idx === 0} onClick={() => moveUp(cat)}>↑</button>
-                  <button title="W dół" aria-label="W dół" disabled={idx >= sibs - 1} onClick={() => moveDown(cat)}>↓</button>
-                  <button title="Poziom wyżej" aria-label="Poziom wyżej" disabled={cat.parent === null} onClick={() => outdent(cat)}>←</button>
-                  <button title="Podkategoria kategorii powyżej" aria-label="Zagnieźdź" disabled={idx === 0} onClick={() => indent(cat)}>→</button>
-                  <button title="Dodaj podkategorię" aria-label="Dodaj podkategorię" onClick={() => setAdding({ parent: cat.uid, name: "" })}>＋</button>
+                  <button title="W górę" aria-label="W górę" disabled={idx === 0} onClick={() => moveUp(cat)}><Icon name="up" /></button>
+                  <button title="W dół" aria-label="W dół" disabled={idx >= sibs - 1} onClick={() => moveDown(cat)}><Icon name="down" /></button>
+                  <button title="Poziom wyżej" aria-label="Poziom wyżej" disabled={cat.parent === null} onClick={() => outdent(cat)}><Icon name="back" /></button>
+                  <button title="Podkategoria kategorii powyżej" aria-label="Zagnieźdź" disabled={idx === 0} onClick={() => indent(cat)}><Icon name="forward" /></button>
+                  <button title="Dodaj podkategorię" aria-label="Dodaj podkategorię" onClick={() => setAdding({ parent: cat.uid, name: "" })}><Icon name="plus" /></button>
                   <button
                     className={confirmDel === cat.uid ? "danger-btn" : ""}
                     title="Usuń kategorię (fiszki przejdą poziom wyżej)"
                     aria-label="Usuń"
                     onClick={() => (confirmDel === cat.uid ? run(store.deleteCategory(cat.uid)) : setConfirmDel(cat.uid))}
                   >
-                    {confirmDel === cat.uid ? "Usunąć?" : "🗑"}
+                    {confirmDel === cat.uid ? "Usunąć?" : <Icon name="trash" />}
                   </button>
                 </span>
               </div>

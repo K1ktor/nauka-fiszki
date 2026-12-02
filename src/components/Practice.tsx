@@ -1,4 +1,5 @@
 import { ALL, CatSel } from "../lib/categories";
+import Icon from "./Icon";
 import { useEffect, useState } from "react";
 import { Card, StarFilter, Store } from "../lib/db";
 import TypedAnswer from "./TypedAnswer";
@@ -88,7 +89,7 @@ export default function Practice({ store, tags, sel = ALL, shuffle, stars, onBac
     return (
       <div className="empty">
         <Burst burstKey={`done-${round}`} />
-        <h1>Przejrzano wszystkie fiszki 👏</h1>
+        <h1>Przejrzano wszystkie fiszki</h1>
         <p className="muted">
           {queue.length} fiszek{tags.length ? ` z tagów ${tags.map((t) => "#" + t).join(", ")}` : ""}
           {stars.below !== null ? ` ze średnią poniżej ${stars.below.toLocaleString("pl-PL")}★` : ""}. Bez wpływu na terminy powtórek.
@@ -103,16 +104,17 @@ export default function Practice({ store, tags, sel = ALL, shuffle, stars, onBac
 
   return (
     <div className="study">
-      <div className="progress">
-        <div className="progress-bar free" style={{ width: `${(index / queue.length) * 100}%` }} />
+      <div className="study-top">
+        <button className="cat-up study-back" onClick={onBack} title="Zakończ" aria-label="Zakończ"><Icon name="back" /></button>
+        <div className="progress">
+          <div className="progress-bar free" style={{ width: `${(index / queue.length) * 100}%` }} />
+        </div>
+        <span className="study-count">{index + 1}/{queue.length}</span>
       </div>
       <div className="study-meta muted">
-        <span>{index + 1} / {queue.length} · tryb swobodny</span>
-        <span>
-          {card.avgStars !== null ? `śr. ${card.avgStars.toLocaleString("pl-PL", { maximumFractionDigits: 1 })}★ · ` : ""}
-          {card.tags.map((t) => "#" + t).join(" ")}
-        </span>
-        <button className="link" onClick={onBack}>zakończ</button>
+        <span className="meta-extra">Tryb swobodny</span>
+        <span className="meta-tags">{card.tags.map((t) => "#" + t).join(" ")}</span>
+        <span>{card.avgStars !== null ? `śr. ${card.avgStars.toLocaleString("pl-PL", { maximumFractionDigits: 1 })}★` : ""}</span>
       </div>
 
       <div key={`${round}-${index}`} className={`flashcard${revealed ? " revealed" : ""}${back ? " from-left" : ""}`}>
@@ -145,7 +147,7 @@ export default function Practice({ store, tags, sel = ALL, shuffle, stars, onBac
       </div>
 
       <div className="practice-nav">
-        <button onClick={prev} disabled={index === 0}>← Poprzednia</button>
+        <button className="nav-step" onClick={prev} disabled={index === 0} aria-label="Poprzednia"><Icon name="back" /><span className="step-label">Poprzednia</span></button>
         {!revealed ? (
           <button className="primary big" onClick={() => setRevealed(true)}>
             Pokaż odpowiedź <kbd>Spacja</kbd>
@@ -155,7 +157,7 @@ export default function Practice({ store, tags, sel = ALL, shuffle, stars, onBac
             Następna <kbd>Spacja</kbd>
           </button>
         )}
-        <button onClick={next}>Pomiń →</button>
+        <button className="nav-step" onClick={next} aria-label="Pomiń"><span className="step-label">Pomiń</span><Icon name="forward" /></button>
       </div>
     </div>
   );

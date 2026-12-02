@@ -1,4 +1,5 @@
 import { ALL, CatSel } from "../lib/categories";
+import Icon from "./Icon";
 import { useCallback, useEffect, useState } from "react";
 import { Card, DEFAULT_SETTINGS, Settings, Store } from "../lib/db";
 import { formatInterval, toDay } from "../lib/dates";
@@ -98,7 +99,7 @@ export default function Study({ store, tags, sel = ALL, onChange, onDone }: Prop
   if (queue.length === 0) {
     return (
       <div className="empty">
-        <h1>Brak powtórek na dziś 🎉</h1>
+        <h1>Brak powtórek na dziś</h1>
         <p className="muted">Wszystko powtórzone{tags.length ? ` w tagach: ${tags.map((t) => "#" + t).join(", ")}` : sel !== ALL ? " w tej kategorii" : ""}. Nowe fiszki czekają w Nauce.</p>
         <button className="primary" onClick={onDone}>Wróć</button>
       </div>
@@ -110,7 +111,7 @@ export default function Study({ store, tags, sel = ALL, onChange, onDone }: Prop
     return (
       <div className="empty">
         <Burst burstKey="done" />
-        <h1>Powtórka zakończona! 🔥</h1>
+        <h1>Powtórka zakończona!</h1>
         <p>Powtórzone fiszki: <b>{ratings.length}</b> · średnia ocena: <b>{avg.toFixed(1)} ★</b></p>
         {backToLearn > 0 && (
           <p className="muted">{backToLearn} {backToLearn === 1 ? "fiszka wróciła" : "fiszek wróciło"} do Nauki (ocena 1★).</p>
@@ -133,15 +134,16 @@ export default function Study({ store, tags, sel = ALL, onChange, onDone }: Prop
   return (
     <div className="study">
       <div className="study-top">
-        <button className="cat-up study-back" onClick={onDone} title="Wróć (Esc)" aria-label="Wróć">←</button>
+        <button className="cat-up study-back" onClick={onDone} title="Wróć (Esc)" aria-label="Wróć"><Icon name="back" /></button>
         <div className="progress">
           <div className="progress-bar" style={{ width: `${(index / queue.length) * 100}%` }} />
         </div>
+        <span className="study-count">{index + 1}/{queue.length}</span>
       </div>
       <div className="study-meta muted">
-        <span>Powtórka · {index + 1} / {queue.length}</span>
-        <span>{card.tags.map((t) => "#" + t).join(" ")}</span>
-        <span>{card.lastReviewed ? `ostatnio: ${card.lastReviewed}` : ""}</span>
+        <span className="meta-extra">Powtórka</span>
+        <span className="meta-tags">{card.tags.map((t) => "#" + t).join(" ")}</span>
+        <span className="meta-extra">{card.lastReviewed ? `ostatnio: ${card.lastReviewed}` : ""}</span>
       </div>
 
       <div key={index} className={`flashcard${revealed ? " revealed" : ""}${leaving ? (sendsBackToLearn(leaving) ? " leave-down" : " leave-right") : ""}`}>
@@ -202,7 +204,7 @@ export default function Study({ store, tags, sel = ALL, onChange, onDone }: Prop
                 <b>{STAR_LABELS[hover]}</b> · {sendsBackToLearn(hover) ? <>wraca do <b>Nauki</b></> : <>następna powtórka <b>{formatInterval(preview[hover])}</b></>}
               </>
             ) : (
-              <span className="muted">Kliknij gwiazdkę<span className="keys-only"> lub naciśnij 1–5</span></span>
+              <span className="muted hint-text">Kliknij gwiazdkę<span className="keys-only"> lub naciśnij 1–5</span></span>
             )}
           </div>
           <div className="rating-legend muted">

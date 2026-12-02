@@ -243,7 +243,7 @@ export default function Creator({ store, onChange, onDone, onBack, active }: Pro
       <section className={editing ? "panel creator-editor editing" : "panel creator-editor"}>
         <div className="creator-head">
           <h2>{editing ? "Edytujesz fiszkę" : `Fiszka nr ${added.filter((a) => !a.reverse).length + 1}`}</h2>
-          {flash && <span className="creator-flash" role="status">✓ {flash}</span>}
+          {flash && <span className="creator-flash" role="status">{flash}</span>}
         </div>
 
         <div className="creator-sides">
@@ -264,14 +264,15 @@ export default function Creator({ store, onChange, onDone, onBack, active }: Pro
             {hasMath(answer) && <div className="creator-preview"><RichText text={answer} /></div>}
           </label>
         </div>
-        <p className="muted small math-hint">
+        <p className="muted small math-hint mobile-only">Wzory między <code>$</code>, np. <code>$x^2$</code>, <code>$1/2$</code></p>
+        <p className="muted small math-hint hint-text">
           Wzory wpisuj między znakami dolara: <code>$1/2$</code> to ułamek ½, <code>$(a+b)/c$</code>, <code>$x^2$</code>, <code>$\sqrt{'{'}2{'}'}$</code>.
         </p>
         {duplicate && <p className="warn">Fiszka z takim pytaniem już istnieje – zmień pytanie, żeby ją dodać.</p>}
 
         <div className="creator-cat">
           <label className="inline">
-            <span>Kategoria <span className="small">– zostaje dla kolejnych fiszek</span></span>
+            <span>Kategoria <span className="small hint-text">– zostaje dla kolejnych fiszek</span></span>
             <CategorySelect cats={cats} value={category} onChange={setCategory} />
           </label>
           <label className="inline creator-prio">
@@ -282,7 +283,7 @@ export default function Creator({ store, onChange, onDone, onBack, active }: Pro
 
         <div className="creator-tags">
           <label className="inline">
-            <span>Tagi <span className="small">– zostają dla kolejnych fiszek</span></span>
+            <span>Tagi <span className="small hint-text">– zostają dla kolejnych fiszek</span></span>
             <input value={tagText} onChange={(e) => setTagText(e.target.value)} placeholder="np. angielski, rozdział 1" />
           </label>
           {suggestions.length > 0 && (
@@ -302,7 +303,7 @@ export default function Creator({ store, onChange, onDone, onBack, active }: Pro
           ) : (
             <label className="check small" title="Np. przy słówkach: druga fiszka pyta o odpowiedź i oczekuje pytania">
               <input type="checkbox" checked={reverse} onChange={(e) => setReverse(e.target.checked)} />
-              Dodaj też odwrotną (tył → przód)
+              Dodaj też odwrotną<span className="hint-text"> (tył → przód)</span>
             </label>
           )}
           <div className="creator-buttons">

@@ -1,3 +1,4 @@
+import Icon from "./Icon";
 import { useEffect, useMemo, useState } from "react";
 import { Store } from "../lib/db";
 import { parseCsv, parseTags } from "../lib/csv";
@@ -137,8 +138,8 @@ export default function ImportView({ store, onImported }: Props) {
       <section className="panel ai-hint">
         <div className="ai-hint-head">
           <div>
-            <h2>✨ Nie masz pliku? Wygeneruj go z AI</h2>
-            <p className="muted">
+            <h2 className="ic-text"><Icon name="sparkle" /> <span><span className="hint-text">Nie masz pliku? </span>Wygeneruj fiszki z AI</span></h2>
+            <p className="muted hint-text">
               Masz notatki, rozdział podręcznika albo listę pojęć? Wklej je do ChatGPT lub Claude razem z promptem poniżej –
               dostaniesz gotowe dane CSV, które wkleisz tutaj w pole importu.
             </p>
@@ -157,17 +158,18 @@ export default function ImportView({ store, onImported }: Props) {
           <pre className="example ai-prompt">{prompt}</pre>
         </details>
         <div className="ai-foot">
-          <button onClick={copyPrompt}>📋 Kopiuj prompt</button>
-          <span className="muted small">{aiNote ?? "Przyciski czatów też kopiują prompt. Wynik z czatu wklej w pole poniżej."}</span>
+          <button onClick={copyPrompt} className="ic-text"><Icon name="copy" /> Kopiuj prompt</button>
+          <span className={aiNote ? "muted small" : "muted small hint-text"}>{aiNote ?? "Przyciski czatów też kopiują prompt. Wynik z czatu wklej w pole poniżej."}</span>
         </div>
       </section>
 
       <section className="panel">
         <label className="file-drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); onFile(e.dataTransfer.files[0]); }}>
           <input type="file" accept=".csv,.txt,.tsv,text/csv" onChange={(e) => onFile(e.target.files?.[0])} />
-          <span>{fileName ? `📄 ${fileName}` : "Wybierz plik CSV lub przeciągnij go tutaj"}</span>
+          <span className="ic-text"><Icon name="file" /> <span>{fileName || <>Wybierz plik CSV<span className="hint-text"> lub przeciągnij go tutaj</span></>}</span></span>
         </label>
-        <p className="muted small">
+        <p className="muted small mobile-only">…albo wklej treść: <code>pytanie,odpowiedź,tagi</code></p>
+        <p className="muted small hint-text">
           …albo wklej treść. Każdy wiersz to jedna fiszka: <code>pytanie,odpowiedź,tagi</code> (tagi opcjonalne, rozdzielone <code>|</code>).
           Z nagłówkiem <code>pytanie,odpowiedź,ścieżka,priorytet,tagi</code> fiszki trafią od razu do kategorii (np. <code>Matematyka/Ułamki</code>, priorytet <code>P1</code>–<code>P5</code>).
           Plik z eksportu zachowuje też stan nauki: fiszki z terminem idą prosto do Powtórki.

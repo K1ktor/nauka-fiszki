@@ -1,3 +1,4 @@
+import Icon from "./Icon";
 import { useEffect, useMemo, useState } from "react";
 import { Card, Store, TagInfo, toExportCards } from "../lib/db";
 import { ALL, Category, CatSel, DEFAULT_PRIORITY, pathOf, pathString, selectionMatcher, UNCATEGORIZED, UNCATEGORIZED_NAME, flatTree } from "../lib/categories";
@@ -147,15 +148,15 @@ export default function CardList({ store, version, onChange, manage, onManage }:
     <div>
       <div className="panel-head">
         <h1>Fiszki</h1>
-        <div className="head-actions">
-          <button className={manage ? "on" : ""} onClick={() => onManage(!manage)} title="Drzewo kategorii: kolejność nauki, nazwy, podkategorie">
-            🗂 Kategorie
+        <div className="head-actions list-actions">
+          <button className={manage ? "on" : ""} aria-label="Kategorie" onClick={() => onManage(!manage)} title="Drzewo kategorii: kolejność nauki, nazwy, podkategorie">
+            <Icon name="folder" /><span className="btn-label">Kategorie</span>
           </button>
-          <button onClick={exportCsv} disabled={toExport.length === 0} title="Zapisz do pliku CSV (zgodnego z importem): kategoria, priorytet i stan nauki">
-            ⤓ Eksportuj CSV ({toExport.length})
+          <button aria-label="Eksportuj CSV" onClick={exportCsv} disabled={toExport.length === 0} title="Zapisz do pliku CSV (zgodnego z importem): kategoria, priorytet i stan nauki">
+            <Icon name="download" /><span className="btn-label">Eksportuj CSV ({toExport.length})</span>
           </button>
           <button className="primary" onClick={() => setDraft({ id: null, question: "", answer: "", tags: tag, category: catSel !== ALL && catSel !== UNCATEGORIZED ? catSel : null, priority: DEFAULT_PRIORITY })}>
-            + Nowa fiszka
+            <Icon name="plus" /><span className="btn-label">Nowa fiszka</span>
           </button>
         </div>
       </div>
@@ -203,7 +204,7 @@ export default function CardList({ store, version, onChange, manage, onManage }:
             onChange={toggleAll}
             disabled={filtered.length === 0}
           />
-          Zaznacz wszystkie
+          <span className="btn-label">Zaznacz wszystkie</span>
         </label>
         <span className="muted small">
           {visibleSelected.length > 0 ? `zaznaczono ${visibleSelected.length} z ${filtered.length}` : `${filtered.length} z ${cards.length} fiszek`}
@@ -216,11 +217,11 @@ export default function CardList({ store, version, onChange, manage, onManage }:
             </>
           )}
           {selectedSuspended < visibleSelected.length && (
-            <button onClick={() => suspend(true)} disabled={visibleSelected.length === 0}>💤 Uśpij</button>
+            <button title="Uśpij" aria-label="Uśpij" onClick={() => suspend(true)} disabled={visibleSelected.length === 0}><Icon name="sleep" /><span className="btn-label">Uśpij</span></button>
           )}
-          {selectedSuspended > 0 && <button onClick={() => suspend(false)}>☀️ Obudź</button>}
-          <button className={confirmDelete ? "danger-btn" : ""} onClick={removeSelected} disabled={visibleSelected.length === 0}>
-            {confirmDelete ? `Na pewno usunąć ${visibleSelected.length}?` : "🗑 Usuń"}
+          {selectedSuspended > 0 && <button title="Obudź" aria-label="Obudź" onClick={() => suspend(false)}><Icon name="wake" /><span className="btn-label">Obudź</span></button>}
+          <button className={confirmDelete ? "danger-btn" : ""} title="Usuń" onClick={removeSelected} disabled={visibleSelected.length === 0}>
+            {confirmDelete ? `Na pewno usunąć ${visibleSelected.length}?` : <><Icon name="trash" /><span className="btn-label">Usuń</span></>}
           </button>
         </div>
       </div>
@@ -237,7 +238,7 @@ export default function CardList({ store, version, onChange, manage, onManage }:
                 <div className="row-tags">
                   {c.category && cats.some((k) => k.uid === c.category) && (
                     <button className="chip small cat-chip" onClick={() => setCatSel(c.category!)} title="Pokaż fiszki tej kategorii">
-                      🗂 {pathString(cats, c.category).replace(/\//g, " › ")}
+                      <Icon name="folder" /> {pathString(cats, c.category).replace(/\//g, " › ")}
                     </button>
                   )}
                   <span className={`prio prio-${c.priority}`} title="Priorytet (P1 = najważniejszy)">P{c.priority}</span>
@@ -248,7 +249,7 @@ export default function CardList({ store, version, onChange, manage, onManage }:
               </div>
               <div className="row-side">
                 {c.suspended ? (
-                  <span className="due sleeping">💤 uśpiona</span>
+                  <span className="due sleeping"><Icon name="sleep" /> uśpiona</span>
                 ) : (
                   <span className={c.stage === "learn" || d <= 0 ? "due now" : "due"}>
                     {c.stage === "learn" ? (c.lastReviewed === null ? "nowa" : `w nauce ${"●".repeat(c.learnStreak)}${"○".repeat(3 - c.learnStreak)}`) : d < 0 ? "zaległa" : formatInterval(d)}
@@ -260,7 +261,7 @@ export default function CardList({ store, version, onChange, manage, onManage }:
                   </span>
                 )}
                 <div className="row-actions">
-                  <button className="link" onClick={() => setDraft({ id: c.id, question: c.question, answer: c.answer, tags: c.tags.join(", "), category: c.category && cats.some((k) => k.uid === c.category) ? c.category : null, priority: c.priority })}>edytuj</button>
+                  <button className="link" onClick={() => setDraft({ id: c.id, question: c.question, answer: c.answer, tags: c.tags.join(", "), category: c.category && cats.some((k) => k.uid === c.category) ? c.category : null, priority: c.priority })} aria-label="Edytuj" title="Edytuj"><Icon name="edit" /><span className="btn-label">edytuj</span></button>
                 </div>
               </div>
             </div>

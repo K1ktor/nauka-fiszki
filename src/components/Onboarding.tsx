@@ -1,3 +1,4 @@
+import Icon from "./Icon";
 import { isAndroid } from "../lib/drivers";
 import { useState } from "react";
 import { DEFAULT_SETTINGS, Store } from "../lib/db";
@@ -98,7 +99,7 @@ export default function Onboarding({ store, account, onDone, theme, onTheme }: P
         {step === 0 && (
           <div className="onb-step">
             <div className="onb-mark">◆</div>
-            <h1>Witaj w Fiszkach</h1>
+            <h1>Witaj w Fiszkach Kanioka</h1>
             <p className="muted">Ucz się z fiszek, oceniaj się gwiazdkami, a algorytm powtórek zaplanuje resztę.</p>
             <div className="onb-options">
               {account ? (
@@ -125,7 +126,7 @@ export default function Onboarding({ store, account, onDone, theme, onTheme }: P
                 </button>
               )}
               <button className="onb-option" onClick={() => go(1)}>
-                <span className="onb-option-icon">{isAndroid() ? "📱" : "💻"}</span>
+                <span className="onb-option-icon"><Icon name={isAndroid() ? "phone" : "laptop"} size="1.6rem" /></span>
                 <b>Kontynuuj lokalnie</b>
                 <span className="muted small">Bez konta. Fiszki zostają tylko na tym urządzeniu.</span>
               </button>
@@ -173,12 +174,12 @@ export default function Onboarding({ store, account, onDone, theme, onTheme }: P
             <div className="onb-options">
               <button className="onb-option recommended" onClick={() => pick("csv")}>
                 <span className="onb-badge onb-option-badge">Zalecane</span>
-                <span className="onb-option-icon">📄</span>
+                <span className="onb-option-icon"><Icon name="file" size="1.6rem" /></span>
                 <b>Zaimportuj z CSV</b>
                 <span className="muted small">Masz już plik albo chcesz go wygenerować z notatek przez ChatGPT lub Claude.</span>
               </button>
               <button className="onb-option" onClick={() => pick("creator")}>
-                <span className="onb-option-icon">✍️</span>
+                <span className="onb-option-icon"><Icon name="pen" size="1.6rem" /></span>
                 <b>Dodaj w kreatorze</b>
                 <span className="muted small">Wpisujesz pytanie i odpowiedź, jedna fiszka po drugiej.</span>
               </button>

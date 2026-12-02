@@ -1,3 +1,4 @@
+import Icon from "./Icon";
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import { Card, learnCards, learnProgress, reviewQueue, reviewTodayProgress, stageProgress, Store } from "../lib/db";
 import { ALL, Category, CatSel, childrenOf, pathOf, selectionMatcher, UNCATEGORIZED, UNCATEGORIZED_NAME } from "../lib/categories";
@@ -35,6 +36,8 @@ interface Stats {
   segments: Segment[];
   /** Krótki opis pod paskiem. */
   meta: string;
+  /** Krótka wersja na telefon: samo x/y. */
+  short: string;
   /** Nauka: wszystkie fiszki kategorii są już w Powtórce. */
   learned: boolean;
 }
@@ -78,6 +81,7 @@ function statsFor(mode: BrowserMode, list: Card[], today: DayString, reviewed: S
         { cls: "m-new", n: total - inReview, label: "jeszcze w Nauce" },
       ],
       meta: learned ? `${total}/${total} w Powtórce` : `${count} do nauki · ${inReview}/${total} w Powtórce`,
+      short: `${inReview}/${total}`,
     };
   }
   if (mode === "review") {
@@ -91,6 +95,7 @@ function statsFor(mode: BrowserMode, list: Card[], today: DayString, reviewed: S
         { cls: "m-new", n: left, label: "do powtórzenia dziś" },
       ],
       meta: `${count} do powtórki · ${done}/${done + left} powtórzone dziś`,
+      short: `${done}/${done + left}`,
     };
   }
   const p = stageProgress(list);
@@ -105,6 +110,7 @@ function statsFor(mode: BrowserMode, list: Card[], today: DayString, reviewed: S
       { cls: "m-new", n: p.fresh, label: "nowe" },
     ],
     meta: `${fiszek(active)} · ${p.mastered} nauczone`,
+    short: `${p.mastered}/${active}`,
   };
 }
 
@@ -208,7 +214,7 @@ export default function CategoryBrowser({ store, version, mode, level, onLevel, 
       {allDone ? (
         <div className="all-done">
           {level !== null && (
-            <button className="cat-up" onClick={() => onLevel(path[path.length - 2]?.uid ?? null)} title="Poziom wyżej (Esc)" aria-label="Poziom wyżej">←</button>
+            <button className="cat-up" onClick={() => onLevel(path[path.length - 2]?.uid ?? null)} title="Poziom wyżej (Esc)" aria-label="Poziom wyżej"><Icon name="back" /></button>
           )}
           <Mascot />
           <h1>Wszystko powtórzone</h1>
@@ -222,7 +228,7 @@ export default function CategoryBrowser({ store, version, mode, level, onLevel, 
         <>
           <div className="cat-head">
             {level !== null && (
-              <button className="cat-up" onClick={() => onLevel(path[path.length - 2]?.uid ?? null)} title="Poziom wyżej (Esc)" aria-label="Poziom wyżej">←</button>
+              <button className="cat-up" onClick={() => onLevel(path[path.length - 2]?.uid ?? null)} title="Poziom wyżej (Esc)" aria-label="Poziom wyżej"><Icon name="back" /></button>
             )}
             <h1>{title}</h1>
           </div>
@@ -250,16 +256,16 @@ export default function CategoryBrowser({ store, version, mode, level, onLevel, 
                   <span className="cat-tile-top">
                     {t.n !== null && <span className="cat-n">{t.n}</span>}
                     <span className="cat-name">{t.name}</span>
-                    {!t.learned && <span className="cat-go" aria-hidden="true">{t.hasChildren ? "›" : "▶"}</span>}
+                    {!t.learned && <span className="cat-go" aria-hidden="true"><Icon name={t.hasChildren ? "chevron" : "play"} /></span>}
                   </span>
                   <ProgressBar segments={t.segments} />
                   {t.learned ? (
                     <span className="cat-meta small cat-learned">
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-                      Nauczone <span className="muted">· {t.meta}</span>
+                      Nauczone <span className="muted">· <span className="meta-long">{t.meta}</span><span className="meta-short">{t.short}</span></span>
                     </span>
                   ) : (
-                    <span className="cat-meta muted small">{t.meta}</span>
+                    <span className="cat-meta muted small"><span className="meta-long">{t.meta}</span><span className="meta-short">{t.short}</span></span>
                   )}
                 </button>
               ))}
@@ -288,7 +294,7 @@ export default function CategoryBrowser({ store, version, mode, level, onLevel, 
                 <span key={s.cls}><i className={`m-dot ${s.cls}`} />{s.label}</span>
               ))
             )}
-            {learn && tiles.length > 1 && <span className="cat-order-note">Kategorie są w kolejności nauki: najpierw wcześniejsze, w środku wg priorytetu (P1 najpierw).</span>}
+            {learn && tiles.length > 1 && <span className="cat-order-note hint-text">Kategorie są w kolejności nauki: najpierw wcześniejsze, w środku wg priorytetu (P1 najpierw).</span>}
           </div>
         </>
       )}

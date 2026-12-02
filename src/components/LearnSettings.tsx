@@ -1,3 +1,4 @@
+import { IconText } from "./Icon";
 import { useEffect, useState } from "react";
 import { DEFAULT_SETTINGS, Settings, Store } from "../lib/db";
 import { MAX_RETENTION, MIN_RETENTION } from "../lib/scheduler";
@@ -25,7 +26,7 @@ export default function LearnSettings({ store }: { store: Store }) {
 
   return (
     <details className="panel learn-settings settings-fold">
-      <summary>⚙ Ustawienia nauki</summary>
+      <summary><IconText icon="settings">Ustawienia nauki</IconText></summary>
       <div className="retention pool-size">
         <span>Fiszek naraz w puli</span>
         <input

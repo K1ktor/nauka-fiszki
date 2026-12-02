@@ -67,9 +67,9 @@ export default function Splash({ stage, leaving, onGone }: Props) {
           </g>
         </svg>
         <div className="splash-name">
-          {"Fiszki".split("").map((ch, i) => (
+          {"Fiszki Kanioka".split("").map((ch, i) => (
             <span key={i} style={{ animationDelay: `${0.45 + i * 0.05}s` }}>
-              {ch}
+              {ch === " " ? "\u00a0" : ch}
             </span>
           ))}
         </div>
