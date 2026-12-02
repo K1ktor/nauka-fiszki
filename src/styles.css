@@ -565,7 +565,7 @@ button.link.app-version:hover { color: var(--accent); }
 .m-tile b { font-size: 1.7333rem; letter-spacing: -0.02em; }
 .m-tile small { font-size: 0.8rem; }
 .m-dot { width: 0.6667rem; height: 0.6667rem; border-radius: 0.2rem; margin-right: 0.5333rem; display: inline-block; }
-@media (max-width: 900px) { .plan { flex-direction: column; align-items: flex-start; } .streak-row { flex-direction: column; align-items: flex-start; } }
+@media (max-width: 900px) { .streak-row { flex-direction: column; align-items: flex-start; } }
 
 /* Easter egg na ekranie „Dziś” (src/components/EasterEgg.tsx). */
 .egg-peek {
@@ -826,7 +826,27 @@ button .ic + .btn-label, button .btn-label + .ic { margin-left: 0.4em; }
 .onb-option-icon .ic { color: var(--accent); }
 .know-row .link { display: inline-flex; align-items: center; gap: 0.3rem; }
 .due .ic { width: 0.9em; height: 0.9em; }
-.mobile-only, .meta-short { display: none; }
+/* Od 0.15.0 także na komputerze: mniej tekstu, krótkie x/y, ikony zamiast etykiet. */
+.hint-text, .meta-long, .btn-label, .step-label { display: none !important; }
+.mobile-only { display: block; }
+.meta-short { display: inline; }
+.cat-meta { text-align: center; }
+.plan-mode { padding: 0; background: none; }
+.plan-mode-body, .plan-tags { display: none; }
+.plan-modes { flex: 0 1 16rem; gap: 0.7rem; }
+.plan-mode-btn, .plan-mode-btn.big { width: 100%; white-space: nowrap; }
+.plan { justify-content: center; }
+.study-meta .meta-extra, .study-meta .meta-tags { display: none; }
+.study-meta > span:empty { display: none; }
+.study-meta { justify-content: flex-start; }
+.rating-legend { display: none; }
+.star { font-size: 3.4rem; padding: 2px 0.5rem; }
+.reveal, .practice-nav .primary { white-space: nowrap; }
+.list-actions button { width: 2.6rem; height: 2.6rem; padding: 0; }
+.list-actions .ic { width: 1.2rem; height: 1.2rem; }
+.nav-step { width: 3rem; height: 3rem; padding: 0; border-radius: 50%; }
+.nav-step .ic { width: 1.25rem; height: 1.25rem; }
+.row-actions button.link { padding: 0.3rem; color: var(--muted); }
 
 /* Sesja: wstecz · pasek · licznik w jednej linii; pod spodem krótka linia z kategorią i tagami. */
 .study-count { flex: none; font-size: 0.85rem; font-weight: 650; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 2.6rem; text-align: right; }
@@ -841,10 +861,6 @@ button .ic + .btn-label, button .btn-label + .ic { margin-left: 0.4em; }
 .plan-tags .tag-search { margin: 0 0 0.6rem; }
 
 @media (max-width: 760px) {
-  .hint-text { display: none !important; }
-  .mobile-only { display: block; }
-  .btn-label, .step-label { display: none; }
-  button .ic + .btn-label, button .btn-label + .ic { margin-left: 0; }
   h1 { font-size: 1.35rem; margin-bottom: 0.9rem; }
   h2 { font-size: 1rem; }
   .content { padding: 0.9rem 0.85rem 1rem; }
@@ -873,8 +889,6 @@ button .ic + .btn-label, button .btn-label + .ic { margin-left: 0.4em; }
   .plan .ring-c b { font-size: 1.6rem; }
   .plan .ring-c small { font-size: 0.65rem; }
   .plan-modes { gap: 0.6rem; }
-  .plan-mode { padding: 0; background: none; }
-  .plan-mode-body, .plan-tags { display: none; }
   .plan-mode-btn, .plan-mode-btn.big { width: 100%; padding: 0.7rem 0.8rem; font-size: 1rem; white-space: nowrap; }
   .streak-row { flex-direction: row; align-items: flex-start; gap: 0.8rem; }
   .streak-n { font-size: 2rem; }
@@ -889,9 +903,6 @@ button .ic + .btn-label, button .btn-label + .ic { margin-left: 0.4em; }
   .m-tile b { font-size: 1.35rem; }
 
   /* Wybór kategorii: układ jak wcześniej, pod paskiem kafelka tylko x/y. */
-  .meta-long { display: none; }
-  .meta-short { display: inline; }
-  .cat-meta { text-align: center; }
   .all-done { padding: 0.8rem 0.5rem 1rem; }
   .practice-setup .panel { padding: 0.8rem; }
   .practice-opts { gap: 0.5rem 1rem; }
@@ -902,24 +913,29 @@ button .ic + .btn-label, button .btn-label + .ic { margin-left: 0.4em; }
   .settings-fold > summary { font-size: 0.95rem; }
 
   /* Sesja nauki: mniej tekstu, wszystko w jednej linii, przyciski bez łamania. */
-  .study { padding-top: 0; gap: 0.75rem; }
+  /* Sesja wypełnia ekran: fiszka rośnie, a przycisk/ocena zawsze siedzą na dole, w tym samym miejscu. */
+  .study {
+    padding-top: 0; gap: 0.75rem;
+    min-height: calc(100dvh - 9.2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+  .study > .flashcard { flex: 1 0 auto; }
+  .study > .rating, .study > .reveal { min-height: 7.6rem; justify-content: flex-end; margin-top: 0.4rem; }
+  .study > .reveal { min-height: 3.4rem; margin-top: 4.6rem; }
+  .know-row { min-height: 1.6rem; }
   .study-top { gap: 0.6rem; }
   .study-meta { font-size: 0.78rem; justify-content: flex-start; }
-  .study-meta .meta-extra, .study-meta .meta-tags { display: none; }
   .study-meta > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .study-meta > span:empty { display: none; }
   .flashcard { min-height: 38vh; padding: 1.2rem 1.2rem 1.4rem; border-radius: 1.1rem; }
   .flashcard hr { margin: 1.1rem 0; }
   .side-label { margin-bottom: 0.4rem; font-size: 0.68rem; }
   .q { font-size: 1.35rem; }
   .a { font-size: 1.15rem; }
-  .reveal, .practice-nav .primary { white-space: nowrap; }
   .reveal { align-self: stretch; }
   .rating { gap: 0.35rem; }
   .rating-q { font-size: 0.95rem; }
-  .star { font-size: 2.5rem; padding: 2px 0.3rem; }
+  .rating .stars { width: 100%; justify-content: space-between; gap: 0; }
+  .star { flex: 1; font-size: 3.6rem; padding: 0.15rem 0; min-height: 4rem; }
   .rating-hint { min-height: 1.2rem; font-size: 0.85rem; }
-  .rating-legend { display: none; }
   .know-row { text-align: center; }
   .practice-nav { gap: 0.6rem; }
   .practice-nav .primary { flex: 1; }

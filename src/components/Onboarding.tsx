@@ -99,7 +99,7 @@ export default function Onboarding({ store, account, onDone, theme, onTheme }: P
         {step === 0 && (
           <div className="onb-step">
             <div className="onb-mark">◆</div>
-            <h1>Witaj w Fiszkach</h1>
+            <h1>Witaj w Fiszkach Kanioka</h1>
             <p className="muted">Ucz się z fiszek, oceniaj się gwiazdkami, a algorytm powtórek zaplanuje resztę.</p>
             <div className="onb-options">
               {account ? (

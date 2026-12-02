@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { NO_STAR_FILTER, StarFilter, Store } from "./lib/db";
 import { isTauri, sqlJsDriver, tauriDriver } from "./lib/drivers";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
@@ -47,6 +47,18 @@ const NAV: { id: View; label: string; short: string; icon: IconName }[] = [
   { id: "cards", label: "Fiszki", short: "Fiszki", icon: "cards" },
   { id: "import", label: "Dodaj fiszki", short: "Dodaj", icon: "add" },
 ];
+
+/** Stan nawigacji zapisywany w historii (przycisk Wstecz). */
+interface NavSnap {
+  view: View;
+  learnLevel: string | null;
+  reviewLevel: string | null;
+  practiceLevel: string | null;
+  addMode: "creator" | "csv";
+  manageCats: boolean;
+  menu: boolean;
+}
+const SESSION_VIEWS: View[] = ["learn-session", "study", "practice"];
 
 function navOf(v: View, studyFrom: View): View {
   if (v === "learn-session") return "learn";
@@ -136,6 +148,67 @@ export default function App() {
   const booted = !!store && minShown && (bootStage === "ready" || syncTimedOut || timedOut);
   const splash = !splashGone && <Splash stage={booted ? "ready" : bootStage} leaving={booted} onGone={hideSplash} />;
 
+  // ── Historia ekranów: systemowy przycisk Wstecz (Android) i przycisk Wstecz myszy cofają po aplikacji. ──
+  // Każda zmiana zakładki, ekranu, poziomu kategorii czy otwarcie menu to wpis w historii przeglądarki.
+  // Ekran sesji (Nauka, Powtórka, Swobodny) po jej opuszczeniu jest zastępowany, żeby Wstecz go nie wznawiał.
+  const nav: NavSnap = { view, learnLevel, reviewLevel, practiceLevel, addMode, manageCats, menu: menuOpen };
+  const navKey = JSON.stringify(nav);
+  const lastNav = useRef<NavSnap | null>(null);
+  const fromPop = useRef(false);
+  const beforeSession = useRef<string | null>(null);
+  useEffect(() => {
+    const prev = lastNav.current;
+    lastNav.current = nav;
+    if (!prev) {
+      history.replaceState(nav, "");
+      return;
+    }
+    if (fromPop.current) {
+      fromPop.current = false;
+      return;
+    }
+    const sameExceptMenu = JSON.stringify({ ...prev, menu: false }) === JSON.stringify({ ...nav, menu: false });
+    if (prev.menu && !nav.menu && sameExceptMenu) {
+      // Menu zamknięte przyciskiem: cofamy jego wpis (wraca ten sam ekran).
+      fromPop.current = true;
+      history.back();
+    } else if (SESSION_VIEWS.includes(prev.view) && !SESSION_VIEWS.includes(nav.view)) {
+      if (beforeSession.current === navKey) {
+        // Powrót z sesji na ekran, z którego ją zaczęto: zwykłe cofnięcie, bez dublowania wpisów.
+        fromPop.current = true;
+        history.back();
+      } else {
+        history.replaceState(nav, "");
+      }
+    } else if (prev.menu) {
+      history.replaceState(nav, "");
+    } else {
+      if (SESSION_VIEWS.includes(nav.view) && !SESSION_VIEWS.includes(prev.view)) beforeSession.current = JSON.stringify(prev);
+      history.pushState(nav, "");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navKey]);
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      const s = e.state as NavSnap | null;
+      if (!s || !s.view) return;
+      if (fromPop.current && JSON.stringify(s) === JSON.stringify(lastNav.current)) {
+        fromPop.current = false;
+        return;
+      }
+      fromPop.current = JSON.stringify(s) !== JSON.stringify(lastNav.current);
+      setView(s.view);
+      setLearnLevel(s.learnLevel);
+      setReviewLevel(s.reviewLevel);
+      setPracticeLevel(s.practiceLevel);
+      setAddMode(s.addMode);
+      setManageCats(s.manageCats);
+      setMenuOpen(s.menu);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
   if (error) return <div className="center error">Nie udało się otworzyć bazy danych: {error}</div>;
   if (!store) return <>{splash}</>;
 
@@ -171,7 +244,7 @@ export default function App() {
       <aside className={menuOpen ? "sidebar open" : "sidebar"}>
         <div className="sidebar-top">
           <div className="logo">
-            <span className="logo-mark">◆</span> Fiszki
+            <span className="logo-mark">◆</span> Fiszki Kanioka
           </div>
           <button className="menu-btn" aria-expanded={menuOpen} aria-label="Konto i ustawienia" onClick={() => setMenuOpen((o) => !o)}>
             {menuOpen ? <Icon name="close" /> : account ? <span className="menu-avatar"><Avatar account={account} /></span> : <Icon name="menu" />}
@@ -201,9 +274,6 @@ export default function App() {
             <span className={sound ? "switch-track on" : "switch-track"} aria-hidden="true"><span className="switch-knob" /></span>
           </label>
           {!isTauri() && <div className="hint">Tryb przeglądarki: dane w localStorage</div>}
-          <button className="link app-version" onClick={() => { setMenuOpen(false); setOnboarding(true); }} title="Otwórz ponownie ekran powitalny (fiszki i ustawienia zostają)">
-            Ekran powitalny
-          </button>
           {appVersion && <div className="app-version">Wersja {appVersion}</div>}
         </div>
       </aside>
