@@ -21,6 +21,7 @@ import { applyTheme, loadTheme, Theme } from "./lib/theme";
 import { useCloudSync } from "./lib/useCloudSync";
 import { setSoundsEnabled, sfx, soundsEnabled } from "./lib/sounds";
 import Splash, { BootStage } from "./components/Splash";
+import Icon, { IconName, IconText } from "./components/Icon";
 
 /** Ekran ładowania widać co najmniej tyle, żeby animacja logo nie mignęła. */
 const SPLASH_MIN_MS = 1100;
@@ -29,22 +30,22 @@ const SPLASH_SYNC_MAX_MS = 5000;
 /** Ostateczny limit czekania na konto i synchronizację od uruchomienia. */
 const SPLASH_MAX_MS = 9000;
 
-const THEMES: { id: Theme; icon: string; label: string }[] = [
-  { id: "system", icon: "🖥", label: "Motyw systemowy" },
-  { id: "light", icon: "☀️", label: "Jasny motyw" },
-  { id: "dark", icon: "🌙", label: "Ciemny motyw" },
+const THEMES: { id: Theme; icon: IconName; label: string }[] = [
+  { id: "system", icon: "monitor", label: "Motyw systemowy" },
+  { id: "light", icon: "sun", label: "Jasny motyw" },
+  { id: "dark", icon: "moon", label: "Ciemny motyw" },
 ];
 
 export type View = "dashboard" | "learn" | "learn-session" | "review" | "study" | "practice-setup" | "practice" | "cards" | "import";
 
 // Na telefonie zakładki są na dolnym pasku: ikona + krótka nazwa.
-const NAV: { id: View; label: string; short: string; icon: string }[] = [
-  { id: "dashboard", label: "Dziś", short: "Dziś", icon: "🏠" },
-  { id: "learn", label: "Nauka", short: "Nauka", icon: "🧠" },
-  { id: "review", label: "Powtórka", short: "Powtórka", icon: "🔁" },
-  { id: "practice-setup", label: "Tryb swobodny", short: "Swobodny", icon: "🔀" },
-  { id: "cards", label: "Fiszki", short: "Fiszki", icon: "🗂️" },
-  { id: "import", label: "Dodaj fiszki", short: "Dodaj", icon: "➕" },
+const NAV: { id: View; label: string; short: string; icon: IconName }[] = [
+  { id: "dashboard", label: "Dziś", short: "Dziś", icon: "today" },
+  { id: "learn", label: "Nauka", short: "Nauka", icon: "learn" },
+  { id: "review", label: "Powtórka", short: "Powtórka", icon: "review" },
+  { id: "practice-setup", label: "Tryb swobodny", short: "Swobodny", icon: "shuffle" },
+  { id: "cards", label: "Fiszki", short: "Fiszki", icon: "cards" },
+  { id: "import", label: "Dodaj fiszki", short: "Dodaj", icon: "add" },
 ];
 
 function navOf(v: View, studyFrom: View): View {
@@ -173,13 +174,13 @@ export default function App() {
             <span className="logo-mark">◆</span> Fiszki
           </div>
           <button className="menu-btn" aria-expanded={menuOpen} aria-label="Konto i ustawienia" onClick={() => setMenuOpen((o) => !o)}>
-            {menuOpen ? "✕" : account ? <span className="menu-avatar"><Avatar account={account} /></span> : "☰"}
+            {menuOpen ? <Icon name="close" /> : account ? <span className="menu-avatar"><Avatar account={account} /></span> : <Icon name="menu" />}
           </button>
         </div>
         <nav className="main-nav">
           {NAV.map((n) => (
             <button key={n.id} className={navOf(view, study.from) === n.id ? "nav active" : "nav"} onClick={() => { setView(n.id); setMenuOpen(false); setManageCats(false); if (n.id === "import") setAddMode("csv"); }}>
-              <span className="nav-icon" aria-hidden="true">{n.icon}</span>
+              <span className="nav-icon" aria-hidden="true"><Icon name={n.icon} /></span>
               <span className="nav-label">{n.label}</span>
               <span className="nav-short">{n.short}</span>
             </button>
@@ -190,12 +191,12 @@ export default function App() {
           <div className="theme-switch" role="radiogroup" aria-label="Motyw">
             {THEMES.map((t) => (
               <button key={t.id} className={theme === t.id ? "on" : ""} title={t.label} aria-label={t.label} aria-checked={theme === t.id} role="radio" onClick={() => changeTheme(t.id)}>
-                {t.icon}
+                <Icon name={t.icon} />
               </button>
             ))}
           </div>
           <label className="sound-switch" title={sound ? "Dźwięki włączone" : "Dźwięki wyłączone"}>
-            <span>{sound ? "🔊" : "🔇"} Dźwięki</span>
+            <span className="ic-text"><Icon name={sound ? "sound" : "mute"} /> Dźwięki</span>
             <input type="checkbox" role="switch" checked={sound} onChange={toggleSound} aria-label="Dźwięki" />
             <span className={sound ? "switch-track on" : "switch-track"} aria-hidden="true"><span className="switch-knob" /></span>
           </label>
@@ -264,13 +265,13 @@ export default function App() {
                 <>
                   <h1>Dodaj ręcznie</h1>
                   <button onClick={() => setAddMode("csv")} title="Wróć do importu CSV (Esc)">
-                    ← Powrót <kbd className="plain">Esc</kbd>
+                    <IconText icon="back">Powrót</IconText> <kbd className="plain">Esc</kbd>
                   </button>
                 </>
               ) : (
                 <>
                   <h1>Dodaj fiszki</h1>
-                  <button className="primary" onClick={() => setAddMode("creator")}>✍️ Dodaj ręcznie</button>
+                  <button className="primary" onClick={() => setAddMode("creator")}><IconText icon="pen">Dodaj ręcznie</IconText></button>
                 </>
               )}
             </div>

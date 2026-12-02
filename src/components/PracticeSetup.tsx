@@ -51,7 +51,7 @@ export default function PracticeSetup({ store, version, level, onLevel, onStart 
   return (
     <CategoryBrowser store={store} version={version} mode="practice" level={level} onLevel={onLevel} filter={filter} onStart={(sel) => onStart(chosen, shuffle, stars, sel)}>
       <div className="practice-setup">
-        <p className="muted mode-lead">Przeglądanie fiszek bez ocen. Nie zmienia terminów ani statystyk.</p>
+        <p className="muted mode-lead hint-text">Przeglądanie fiszek bez ocen. Nie zmienia terminów ani statystyk.</p>
         <section className="panel">
           <div className="practice-opts">
             <label className="check normal">

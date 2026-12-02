@@ -1,3 +1,4 @@
+import Icon from "./Icon";
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import { Card, learnCards, learnProgress, reviewQueue, reviewTodayProgress, stageProgress, Store } from "../lib/db";
 import { ALL, Category, CatSel, childrenOf, pathOf, selectionMatcher, UNCATEGORIZED, UNCATEGORIZED_NAME } from "../lib/categories";
@@ -208,7 +209,7 @@ export default function CategoryBrowser({ store, version, mode, level, onLevel, 
       {allDone ? (
         <div className="all-done">
           {level !== null && (
-            <button className="cat-up" onClick={() => onLevel(path[path.length - 2]?.uid ?? null)} title="Poziom wyżej (Esc)" aria-label="Poziom wyżej">←</button>
+            <button className="cat-up" onClick={() => onLevel(path[path.length - 2]?.uid ?? null)} title="Poziom wyżej (Esc)" aria-label="Poziom wyżej"><Icon name="back" /></button>
           )}
           <Mascot />
           <h1>Wszystko powtórzone</h1>
@@ -222,7 +223,7 @@ export default function CategoryBrowser({ store, version, mode, level, onLevel, 
         <>
           <div className="cat-head">
             {level !== null && (
-              <button className="cat-up" onClick={() => onLevel(path[path.length - 2]?.uid ?? null)} title="Poziom wyżej (Esc)" aria-label="Poziom wyżej">←</button>
+              <button className="cat-up" onClick={() => onLevel(path[path.length - 2]?.uid ?? null)} title="Poziom wyżej (Esc)" aria-label="Poziom wyżej"><Icon name="back" /></button>
             )}
             <h1>{title}</h1>
           </div>
@@ -250,7 +251,7 @@ export default function CategoryBrowser({ store, version, mode, level, onLevel, 
                   <span className="cat-tile-top">
                     {t.n !== null && <span className="cat-n">{t.n}</span>}
                     <span className="cat-name">{t.name}</span>
-                    {!t.learned && <span className="cat-go" aria-hidden="true">{t.hasChildren ? "›" : "▶"}</span>}
+                    {!t.learned && <span className="cat-go" aria-hidden="true"><Icon name={t.hasChildren ? "chevron" : "play"} /></span>}
                   </span>
                   <ProgressBar segments={t.segments} />
                   {t.learned ? (
@@ -288,7 +289,7 @@ export default function CategoryBrowser({ store, version, mode, level, onLevel, 
                 <span key={s.cls}><i className={`m-dot ${s.cls}`} />{s.label}</span>
               ))
             )}
-            {learn && tiles.length > 1 && <span className="cat-order-note">Kategorie są w kolejności nauki: najpierw wcześniejsze, w środku wg priorytetu (P1 najpierw).</span>}
+            {learn && tiles.length > 1 && <span className="cat-order-note hint-text">Kategorie są w kolejności nauki: najpierw wcześniejsze, w środku wg priorytetu (P1 najpierw).</span>}
           </div>
         </>
       )}

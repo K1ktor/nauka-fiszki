@@ -1,3 +1,4 @@
+import Icon, { IconText } from "./Icon";
 import { useEffect, useMemo, useState } from "react";
 import { Card, learnCards, reviewQueue, Store, TagInfo } from "../lib/db";
 import { STREAK_NEW_MAX } from "../lib/learn";
@@ -105,11 +106,11 @@ export default function Dashboard({ store, version, onStart, onLearn, onImport, 
   if (cards.length === 0) {
     return (
       <div className="empty">
-        <h1>Witaj! 👋</h1>
+        <h1>Witaj!</h1>
         <p className="muted">Nie masz jeszcze żadnych fiszek. Dodaj je po kolei w kreatorze albo zaimportuj plik CSV w formacie <code>pytanie,odpowiedź</code>.</p>
         <div className="start-row">
-          <button className="primary big" onClick={onCreate}>✍️ Otwórz kreator</button>
-          <button className="big" onClick={onImport}>📄 Importuj z CSV</button>
+          <button className="primary big" onClick={onCreate}><IconText icon="pen">Otwórz kreator</IconText></button>
+          <button className="big" onClick={onImport}><IconText icon="file">Importuj z CSV</IconText></button>
         </div>
       </div>
     );
@@ -140,21 +141,29 @@ export default function Dashboard({ store, version, onStart, onLearn, onImport, 
 
       <section className="panel plan">
         <PlanRing done={reviewedToday} total={plan} />
+        <div className="plan-strip">
+          <div className="plan-strip-head"><span>Plan na dziś</span><b>{reviewedToday}<span className="muted">/{plan}</span></b></div>
+          <div className="progress"><div className="progress-bar" style={{ width: `${plan ? Math.min(100, (reviewedToday / plan) * 100) : 100}%` }} /></div>
+        </div>
         <div className="plan-modes">
           <div className="plan-mode">
             <div className="plan-mode-body">
               <div className="plan-mode-title">
-                Powtórka: {dueAll.length > 0 ? `${due.length} do zrobienia` : reviewsDone > 0 ? "zrobiona 🎉" : "nic na dziś 🎉"}
+                Powtórka: {dueAll.length > 0 ? <>{due.length}<span className="hint-text"> do zrobienia</span></> : reviewsDone > 0 ? "zrobiona" : "nic na dziś"}
               </div>
               <div className="muted small">
                 {due.length > 0
                   ? `${formatEta(due.length, perCard)}${reviewsDone > 0 ? ` · dziś już ${reviewsDone}` : ""}`
                   : reviewsDone > 0
                     ? `Powtórzone dziś: ${reviewsDone}`
-                    : "Fiszki, które już umiesz, wracają tu w dniu powtórki."}
+                    : <span className="hint-text">Fiszki, które już umiesz, wracają tu w dniu powtórki.</span>}
               </div>
-              {tagRows.length > 0 && dueAll.length > 0 && (
-                <>
+            </div>
+            <button className="primary big plan-mode-btn" disabled={due.length === 0} onClick={() => onStart(selected)}>
+              {due.length > 0 ? `Powtarzaj (${due.length})` : <IconText icon="check">Zrobione</IconText>}
+            </button>
+            {tagRows.length > 0 && dueAll.length > 0 && (
+              <div className="plan-tags">
                   {allTags && tagRows.length > TOP_TAGS && (
                     <input className="tag-search" placeholder="Szukaj tagu…" value={tagQuery} onChange={(e) => setTagQuery(e.target.value)} autoFocus />
                   )}
@@ -172,22 +181,18 @@ export default function Dashboard({ store, version, onStart, onLearn, onImport, 
                     )}
                     {selected.length > 0 && <button className="link chip-clear" onClick={() => setSelected([])}>wyczyść filtr</button>}
                   </div>
-                </>
-              )}
-            </div>
-            <button className="primary big plan-mode-btn" disabled={due.length === 0} onClick={() => onStart(selected)}>
-              {due.length > 0 ? `Powtarzaj (${due.length})` : "Zrobione ✓"}
-            </button>
+              </div>
+            )}
           </div>
 
           <div className="plan-mode">
             <div className="plan-mode-body">
               <div className="plan-mode-title">
-                Nauka: {newToday > 0 ? `${newToday} ${plural(newToday, "nowa", "nowe", "nowych")}` : learnLeft > 0 ? "cel dnia zrobiony 💪" : "brak nowych fiszek"}
+                Nauka: {newToday > 0 ? `${newToday} ${plural(newToday, "nowa", "nowe", "nowych")}` : learnLeft > 0 ? "cel dnia zrobiony" : "brak nowych fiszek"}
               </div>
               <div className="muted small">
-                {learnedToday > 0 ? `Nauczone dziś: ${learnedToday}` : `Seria dnia: wszystkie powtórki albo ${newTarget} ${plural(newTarget, "nowa", "nowe", "nowych")}`}
-                {learnLeft > 0 ? ` · w Nauce czeka ${learnLeft}` : ""}
+                {learnedToday > 0 ? `Nauczone dziś: ${learnedToday}` : <span className="hint-text">Seria dnia: wszystkie powtórki albo {newTarget} {plural(newTarget, "nowa", "nowe", "nowych")} · </span>}
+                {learnLeft > 0 ? `${learnedToday > 0 ? " · " : ""}w Nauce czeka ${learnLeft}` : ""}
               </div>
             </div>
             <button className={`${dueAll.length === 0 ? "primary " : ""}big plan-mode-btn`} disabled={learnLeft === 0} onClick={onLearn}>
@@ -206,11 +211,11 @@ export default function Dashboard({ store, version, onStart, onLearn, onImport, 
             </div>
             <div className="streak-row">
               <div className={`streak-info ${streak.studiedToday ? "lit" : ""}`}>
-                <div className="streak-n"><span className="streak-fire">🔥</span> <Num n={streak.current} /></div>
+                <div className="streak-n"><span className="streak-fire"><Icon name="flame" /></span> <Num n={streak.current} /></div>
                 <div className="streak-label muted">{streak.current === 1 ? "dzień" : "dni"} z rzędu</div>
                 <div className="streak-note muted">
                   {streak.studiedToday
-                    ? "Dzisiejszy dzień zaliczony ✓"
+                    ? "Dzisiejszy dzień zaliczony"
                     : streak.graceFor && streak.current > 0
                       ? <span className="warn">Wczorajszy dzień możesz jeszcze zaliczyć do {GRACE_HOUR}:00 – dokończ zaległe powtórki albo naucz się {newTarget} nowych!</span>
                     : streak.current > 0
@@ -219,7 +224,7 @@ export default function Dashboard({ store, version, onStart, onLearn, onImport, 
                   {streak.studiedToday && streak.best > streak.current && (
                     <><br />Do rekordu brakuje {streak.best - streak.current} {plural(streak.best - streak.current, "dzień", "dni", "dni")}.</>
                   )}
-                  {streak.studiedToday && streak.current > 1 && streak.current === streak.best && <><br />To Twój rekord! 🏆</>}
+                  {streak.studiedToday && streak.current > 1 && streak.current === streak.best && <><br />To Twój rekord!</>}
                 </div>
               </div>
               <Heatmap perDay={perDay} today={today} />

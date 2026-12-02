@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import Icon from "./Icon";
 import { Card, DEFAULT_SETTINGS, Settings, Store } from "../lib/db";
 import { toDay } from "../lib/dates";
 import { insertRandom, LEARN_TARGET, learnStep, requeue, shuffle } from "../lib/learn";
@@ -126,7 +127,7 @@ export default function Learn({ store, sel, onChange, onDone, onBack }: Props) {
         setLearned((n) => n + 1);
         setScope((p) => ({ ...p, done: p.done + 1 }));
         setSessionLearned((x) => x + 1);
-        flash("✓ Nauczona! Pierwsza powtórka jutro.");
+        flash("Nauczona! Pierwsza powtórka jutro.");
         await store.markStreakDay(today);
       } else {
         next = requeue([{ ...card, learnStreak: res.streak }, ...queue.slice(1)], stars);
@@ -174,7 +175,7 @@ export default function Learn({ store, sel, onChange, onDone, onBack }: Props) {
         {sessionLearned > 0 ? (
           <>
             <Burst burstKey="done" />
-            <h1>Wszystko nauczone! 🎓</h1>
+            <h1>Wszystko nauczone!</h1>
             <p className="muted">W tej sesji do Powtórki przeszło {sessionLearned} {fiszek(sessionLearned)}{tagNote}. Nie ma już nowych fiszek w Nauce.</p>
           </>
         ) : (
@@ -197,15 +198,16 @@ export default function Learn({ store, sel, onChange, onDone, onBack }: Props) {
   return (
     <div className="study">
       <div className="study-top">
-        <button className="cat-up study-back" onClick={onBack} title="Wróć do wyboru kategorii (Esc)" aria-label="Wróć do wyboru kategorii">←</button>
+        <button className="cat-up study-back" onClick={onBack} title="Wróć do wyboru kategorii (Esc)" aria-label="Wróć do wyboru kategorii"><Icon name="back" /></button>
         <div className="progress" title={`Nauczone ${scope.done} z ${scope.total}${tagNote}`}>
           <div className="progress-bar learn" style={{ width: `${scope.total ? Math.min(100, (scope.done / scope.total) * 100) : 0}%` }} />
         </div>
+        <span className="study-count" title="Fiszki w Powtórce / wszystkie">{scope.done}/{scope.total}</span>
       </div>
       <div className="study-meta muted">
-        <span>Nauka{selName ? ` · ${selName}` : ""} · w puli {queue.length}</span>
-        <span>{cardPath && cardPath !== selName ? cardPath : ""}{card.priority !== 3 ? ` · P${card.priority}` : ""} {card.tags.map((t) => "#" + t).join(" ")}</span>
-        <span>nauczone dziś {learned}</span>
+        <span className="meta-extra">Nauka · w puli {queue.length}</span>
+        <span className="meta-path">{cardPath || selName}{card.priority !== 3 ? ` · P${card.priority}` : ""}<span className="meta-tags"> {card.tags.map((t) => "#" + t).join(" ")}</span></span>
+        <span className="meta-extra">nauczone dziś {learned}</span>
       </div>
 
       <div key={turn} className={`flashcard learn-card${revealed ? " revealed" : ""}${fx ? ` fx-${fx}` : ""}`}>
@@ -275,16 +277,16 @@ export default function Learn({ store, sel, onChange, onDone, onBack }: Props) {
                 <b>{STAR_LABELS[hover]}</b> · {hint(card, hover)}
               </>
             ) : (
-              <span className="muted">Kliknij gwiazdkę<span className="keys-only"> lub naciśnij 1–5</span> · 4–5★ wypełnia kółko</span>
+              <span className="muted hint-text">Kliknij gwiazdkę<span className="keys-only"> lub naciśnij 1–5</span> · 4–5★ wypełnia kółko</span>
             )}
           </div>
         </div>
       )}
       <div className="know-row">
         <button className="link" onClick={() => rate(5, true)} disabled={busy}>
-          ✓ To już umiem
+          <Icon name="check" /> To już umiem
         </button>
-        <span className="muted small">od razu do Powtórki (pierwsza jutro)</span>
+        <span className="muted small hint-text">od razu do Powtórki (pierwsza jutro)</span>
       </div>
 
       {/* Portal: rodzic ekranu ma animację (transform), która psułaby position: fixed. */}

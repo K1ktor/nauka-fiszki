@@ -1,3 +1,4 @@
+import Icon from "./Icon";
 import { useState } from "react";
 import { Account, cancelSignIn, signInWithGoogle, signOutGoogle, SignInCancelled } from "../lib/auth";
 import { GoogleLogo } from "./Onboarding";
@@ -55,7 +56,7 @@ function SyncLine({ sync, onSyncNow }: { sync: SyncStatus; onSyncNow?: () => voi
   }
   return (
     <button className="link small muted sync-line" onClick={onSyncNow} title="Synchronizuj teraz">
-      <span aria-hidden="true">☁</span> Zsynchronizowano {hhmm(sync.last)}
+      <Icon name="cloud" /> Zsynchronizowano {hhmm(sync.last)}
     </button>
   );
 }
