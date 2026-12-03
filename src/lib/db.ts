@@ -352,6 +352,53 @@ export class Store {
       await this.db.execute(`ALTER TABLE cards ADD COLUMN priority INTEGER NOT NULL DEFAULT ${DEFAULT_PRIORITY}`);
       await this.db.execute(`DELETE FROM settings WHERE key = 'newPerDay'`);
     }
+    // 0.15.1: oceny z Nauki nie wpływają na FSRS – przeliczamy stan fiszek ocenianych wcześniej w Nauce.
+    if ((await this.getSetting("fsrs_review_only")) === null) {
+      await this.migrateFsrsReviewOnly();
+      await this.putSetting("fsrs_review_only", "1");
+    }
+  }
+
+  /**
+   * Do 0.15.0 oceny z Nauki zmieniały stan FSRS, więc np. 3× 5★ w Nauce dawało pierwszą Powtórkę za ~90 dni.
+   * Dla fiszek z ocenami w Nauce odtwarzamy stan FSRS tylko z ocen w Powtórce. Termin zmieniamy tylko wtedy,
+   * gdy ostatnia ocena była w Powtórce (po wyjściu z Nauki termin to i tak „jutro” i zostaje).
+   */
+  private async migrateFsrsReviewOnly(): Promise<void> {
+    const pending = await this.db.select<{ id: number; created_at: string; stage: string; due_date: string }>(
+      `SELECT id, created_at, stage, due_date FROM cards
+       WHERE EXISTS (SELECT 1 FROM reviews r WHERE r.card_id = cards.id AND r.mode = 'learn')`,
+    );
+    if (pending.length === 0) return;
+    const { retention } = await this.getSettings();
+    const changed: number[] = [];
+    for (const c of pending) {
+      const hist = await this.db.select<{ stars: number; review_day: string; mode: string | null }>(
+        `SELECT stars, review_day, mode FROM reviews WHERE card_id = $1 ORDER BY reviewed_at, id`,
+        [c.id],
+      );
+      const rev = hist.filter((h) => h.mode !== "learn");
+      const st = replay(
+        rev.map((h) => ({ day: h.review_day, stars: Number(h.stars) as Stars })),
+        toDay(new Date(c.created_at)),
+        retention,
+      );
+      const lastIsReview = hist.length > 0 && hist[hist.length - 1].mode !== "learn";
+      if (c.stage === "review" && lastIsReview) {
+        await this.db.execute(
+          `UPDATE cards SET stability = $1, difficulty = $2, repetitions = $3, lapses = $4, interval = $5, due_date = $6
+           WHERE id = $7`,
+          [st.stability, st.difficulty, st.repetitions, st.lapses, st.interval, st.dueDate, c.id],
+        );
+      } else {
+        await this.db.execute(
+          `UPDATE cards SET stability = $1, difficulty = $2, repetitions = $3, lapses = $4 WHERE id = $5`,
+          [st.stability, st.difficulty, st.repetitions, st.lapses, c.id],
+        );
+      }
+      changed.push(c.id);
+    }
+    await this.touch(changed);
   }
 
   /**
@@ -653,10 +700,13 @@ export class Store {
     const dueDate = st.dueDate ?? addDays(lastReviewed, Math.max(1, Math.round(stability)));
     const interval = Math.max(1, diffDays(lastReviewed, dueDate));
     const stage: Stage = st.stage === "learn" ? "learn" : "review";
+    // Fiszka bez stanu FSRS (w Nauce albo tuż po wyjściu z niej, przed 1. Powtórką) zostaje „świeża” dla FSRS.
+    const freshFsrs = st.stability === null && st.difficulty === null &&
+      (stage === "learn" || (st.repetitions === 0 && last !== null && st.dueDate !== null && diffDays(last, st.dueDate) <= 1));
     await this.db.execute(
       `UPDATE cards SET repetitions = $1, interval = $2, stability = $3, difficulty = $4, lapses = $5, due_date = $6,
                         last_reviewed = $7, stage = $8, learn_streak = $9 WHERE id = $10`,
-      [st.repetitions, stage === "learn" ? 0 : interval, stability, st.difficulty ?? 5, st.lapses, stage === "learn" ? today : dueDate,
+      [st.repetitions, stage === "learn" ? 0 : interval, freshFsrs ? null : stability, freshFsrs ? null : st.difficulty ?? 5, st.lapses, stage === "learn" ? today : dueDate,
         lastReviewed, stage, stage === "learn" ? st.learnStreak : 0, id],
     );
   }
@@ -761,26 +811,24 @@ export class Store {
   }
 
   /**
-   * Ocena w Nauce: aktualizuje serię kółek i stan FSRS. Po 3 ocenach ≥4★ z rzędu (albo `knowIt`)
-   * fiszka przechodzi do Powtórki – pierwsza powtórka zawsze następnego dnia.
+   * Ocena w Nauce: aktualizuje tylko serię kółek. Stan FSRS (stabilność, trudność, liczba powtórek) zostaje
+   * nietknięty – oceny z Nauki nie wpływają na odstępy w Powtórce (od 0.15.1). Nowa fiszka wchodzi więc do Powtórki
+   * jak świeża karta FSRS, a fiszka wracająca po 1★ – ze stanem z ostatniej Powtórki. Po 3 ocenach ≥4★ z rzędu
+   * (albo `knowIt`) fiszka przechodzi do Powtórki – pierwsza powtórka zawsze następnego dnia.
    */
   async rateLearn(card: Card, stars: Stars, today = toDay(), knowIt = false): Promise<{ streak: number; graduated: boolean }> {
-    const { retention } = await this.getSettings();
-    const next = review(card, stars, today, retention);
     const step = knowIt ? { streak: 3, graduated: true } : learnStep(card.learnStreak, stars);
     if (step.graduated) {
       const iv = GRADUATION_INTERVAL;
       await this.db.execute(
-        `UPDATE cards SET repetitions = $1, interval = $2, stability = $3, difficulty = $4, lapses = $5,
-                          due_date = $6, last_reviewed = $7, stage = 'review', learn_streak = 0, in_pool = 0,
-                          learned_day = $8 WHERE id = $9`,
-        [next.repetitions, iv, next.stability, next.difficulty, next.lapses, addDays(today, iv), today, today, card.id],
+        `UPDATE cards SET interval = $1, due_date = $2, last_reviewed = $3, stage = 'review', learn_streak = 0, in_pool = 0,
+                          learned_day = $4 WHERE id = $5`,
+        [iv, addDays(today, iv), today, today, card.id],
       );
     } else {
       await this.db.execute(
-        `UPDATE cards SET repetitions = $1, interval = 0, stability = $2, difficulty = $3, lapses = $4,
-                          due_date = $5, last_reviewed = $6, learn_streak = $7, in_pool = 1 WHERE id = $8`,
-        [next.repetitions, next.stability, next.difficulty, next.lapses, today, today, step.streak, card.id],
+        `UPDATE cards SET interval = 0, due_date = $1, last_reviewed = $2, learn_streak = $3, in_pool = 1 WHERE id = $4`,
+        [today, today, step.streak, card.id],
       );
     }
     await this.saveRating(card, stars, today, "learn");
@@ -811,10 +859,10 @@ export class Store {
     return Object.fromEntries(rows.map((r) => [r.d, Number(r.n)]));
   }
 
-  /** Wszystkie oceny (do odtworzenia postępu sprzed tygodnia). */
+  /** Oceny z Powtórki (do odtworzenia postępu sprzed tygodnia; oceny z Nauki nie wpływają na FSRS). */
   async reviewHistory(): Promise<ReviewRow[]> {
     const rows = await this.db.select<{ card_id: number; review_day: string; stars: number }>(
-      `SELECT card_id, review_day, stars FROM reviews ORDER BY reviewed_at, id`,
+      `SELECT card_id, review_day, stars FROM reviews WHERE mode IS NULL OR mode <> 'learn' ORDER BY reviewed_at, id`,
     );
     return rows.map((r) => ({ cardId: Number(r.card_id), day: r.review_day, stars: Number(r.stars) as Stars }));
   }

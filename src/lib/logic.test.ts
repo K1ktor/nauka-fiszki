@@ -367,9 +367,12 @@ describe("postęp na ekranie Dziś", () => {
     await store.init();
     await store.addCards(parseCsv("A,B\n").cards, [], T);
     const [c] = await store.listCards();
-    await store.rateLearn(c, 4, T);
-    expect(await store.reviewHistory()).toEqual([{ cardId: c.id, day: T, stars: 4 }]);
-    expect(await store.recentReviewTimes()).toHaveLength(1);
+    await store.rateLearn(c, 4, T, true);
+    // Historia do FSRS/postępu pomija oceny z Nauki, czasy (tempo nauki) – nie.
+    expect(await store.reviewHistory()).toEqual([]);
+    await store.rateReview((await store.listCards())[0], 4, addDays(T, 1));
+    expect(await store.reviewHistory()).toEqual([{ cardId: c.id, day: addDays(T, 1), stars: 4 }]);
+    expect(await store.recentReviewTimes()).toHaveLength(2);
   });
 });
 
@@ -491,6 +494,54 @@ describe("tryb Nauka", () => {
     await store.rateLearn({ ...b, learnStreak: 2 }, 5, T);
     await store.rateLearn(c, 5, T, true);
     for (const k of await store.listCards()) expect(k).toMatchObject({ stage: "review", dueDate: addDays(T, 1), interval: 1 });
+  });
+
+  it("oceny z Nauki nie wpływają na FSRS – pierwsza Powtórka jak świeża fiszka", async () => {
+    const store = new Store(await sqlJsDriver());
+    await store.init();
+    await store.addCards(parseCsv("A,1\nB,2\n").cards, [], T);
+    for (const k of await store.listCards()) {
+      let c = k;
+      for (let i = 0; i < 3; i++) {
+        await store.rateLearn(c, 5, T);
+        c = (await store.listCards()).find((x) => x.id === k.id)!;
+      }
+      expect(c).toMatchObject({ stage: "review", stability: null, difficulty: null, repetitions: 0, dueDate: addDays(T, 1) });
+    }
+    const day = addDays(T, 1);
+    const [a, b] = await store.dueReviews(day);
+    const fresh = (s: Stars) => review(initialState(day), s, day).interval;
+    expect((await store.rateReview(a, 5, day)).interval).toBe(fresh(5));
+    expect((await store.rateReview(b, 4, day)).interval).toBe(fresh(4));
+    expect(fresh(4)).toBe(3);
+  });
+
+  it("migracja 0.15.1: stan FSRS z ocen Nauki jest przeliczany tylko z Powtórki", async () => {
+    const store = new Store(await sqlJsDriver());
+    await store.init();
+    await store.addCards(parseCsv("A,1\nB,2\n").cards, [], T);
+    const [a, b] = await store.listCards();
+    // Stan jak w 0.15.0: 3× 5★ w Nauce napompowało stabilność, termin jutro.
+    const db = (store as unknown as { db: { execute: (q: string, p?: unknown[]) => Promise<unknown> } }).db;
+    for (const id of [a.id, b.id]) {
+      for (let i = 0; i < 3; i++) {
+        await db.execute(`INSERT INTO reviews (card_id, stars, review_day, reviewed_at, mode, uid) VALUES ($1, 5, $2, $3, 'learn', $4)`,
+          [id, T, `${T}T10:0${i}:00Z`, `u${id}-${i}`]);
+      }
+      await db.execute(`UPDATE cards SET stage = 'review', stability = 87, difficulty = 1, repetitions = 3, interval = 1,
+                        due_date = $1, last_reviewed = $2 WHERE id = $3`, [addDays(T, 1), T, id]);
+    }
+    // B była już raz w Powtórce (5★) i dostała 97 dni.
+    const day = addDays(T, 1);
+    await db.execute(`INSERT INTO reviews (card_id, stars, review_day, reviewed_at, mode, uid) VALUES ($1, 5, $2, $3, 'review', 'ub')`,
+      [b.id, day, `${day}T10:00:00Z`]);
+    await db.execute(`UPDATE cards SET interval = 97, due_date = $1, last_reviewed = $2 WHERE id = $3`, [addDays(day, 97), day, b.id]);
+    await db.execute(`DELETE FROM settings WHERE key = 'fsrs_review_only'`);
+    await store.init();
+    const byId = Object.fromEntries((await store.listCards()).map((k) => [k.id, k]));
+    expect(byId[a.id]).toMatchObject({ stage: "review", stability: null, repetitions: 0, dueDate: addDays(T, 1) });
+    const fresh5 = review(initialState(day), 5, day);
+    expect(byId[b.id]).toMatchObject({ stage: "review", interval: fresh5.interval, dueDate: fresh5.dueDate, repetitions: 1 });
   });
 
   it("seria: wszystkie powtórki na dziś albo X nowych", async () => {
