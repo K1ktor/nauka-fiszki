@@ -179,14 +179,14 @@ describe("import z kategoriami, priorytetem i stanem FSRS", () => {
     await a.addCards([{ question: "1/2+1/2", answer: "1", tags: [] }], [], T, { category: ulamki, priority: 4 });
     await a.addCards([{ question: "bez", answer: "kategorii", tags: [] }], [], T);
     const [k] = (await a.listCards()).filter((c) => c.question === "2^3");
-    await a.rateLearn(k, 5, T, true); // → Powtórka, jutro
+    await a.rateLearn(k, 5, T, true); // → Powtórka, jutro (bez stanu FSRS – oceny z Nauki go nie zmieniają)
     const [u] = (await a.listCards()).filter((c) => c.question === "1/2+1/2");
     await a.rateLearn(u, 4, T); // w Nauce, 1 kółko
 
     const csv = toCsv(toExportCards(await a.listCards(), await a.listCategories()));
     const lines = csv.split("\r\n");
-    expect(lines[1]).toMatch(/^1\/2\+1\/2,1,Matematyka\/Ułamki,P4,,2026-12-01,[\d.]+,[\d.]+,2026-12-01,\d,0,Nauka 1\/3$/);
-    expect(lines[2]).toMatch(/^2\^3,8,Matematyka\/Potęgi,P1,wzór,2026-12-02,[\d.]+,[\d.]+,2026-12-01,\d,0,Powtórka$/);
+    expect(lines[1]).toMatch(/^1\/2\+1\/2,1,Matematyka\/Ułamki,P4,,2026-12-01,,,2026-12-01,0,0,Nauka 1\/3$/);
+    expect(lines[2]).toMatch(/^2\^3,8,Matematyka\/Potęgi,P1,wzór,2026-12-02,,,2026-12-01,0,0,Powtórka$/);
     expect(lines[3]).toBe("bez,kategorii,,P3,,,,,,,,");
 
     const b = await device();
