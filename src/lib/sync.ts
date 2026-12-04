@@ -55,7 +55,7 @@ export interface SyncCard {
 }
 
 /** Ustawienia nauki synchronizowane między urządzeniami (motyw i dźwięki zostają lokalne). */
-export const SYNCED_SETTINGS = ["retention", "typeAnswer", "poolSize"] as const;
+export const SYNCED_SETTINGS = ["retention", "typeAnswer", "poolSize", "learnPriorities"] as const;
 
 export interface LocalMeta {
   settings: Record<string, string>;

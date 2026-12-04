@@ -193,9 +193,9 @@ describe("baza danych", () => {
   it("ustawienia: wielkość puli (bez dziennego limitu nowych)", async () => {
     const store = new Store(await sqlJsDriver());
     await store.init();
-    expect(await store.getSettings()).toEqual({ retention: 0.9, typeAnswer: false, poolSize: 20 });
+    expect(await store.getSettings()).toEqual({ retention: 0.9, typeAnswer: false, poolSize: 20, learnPriorities: [1, 2, 3, 4, 5] });
     await store.saveSettings({ typeAnswer: true, retention: 0.85, poolSize: 3 });
-    expect(await store.getSettings()).toEqual({ retention: 0.85, typeAnswer: true, poolSize: 5 });
+    expect(await store.getSettings()).toEqual({ retention: 0.85, typeAnswer: true, poolSize: 5, learnPriorities: [1, 2, 3, 4, 5] });
     await store.saveSettings({ retention: 5, poolSize: 1000 });
     expect(await store.getSettings()).toMatchObject({ retention: 0.99, poolSize: 100 });
   });
@@ -408,6 +408,23 @@ describe("tryb Nauka", () => {
     expect(dayCompleted({ reviewsDone: 3, reviewsLeft: 1, learned: 0, target: 10 })).toBe(false);
     expect(dayCompleted({ reviewsDone: 0, reviewsLeft: 0, learned: 0, target: 10 })).toBe(false); // nic nie zrobiono
     expect(dayCompleted({ reviewsDone: 0, reviewsLeft: 5, learned: 10, target: 10 })).toBe(true);
+  });
+
+  it("pula: tylko zaznaczone priorytety; odznaczone zostają ukryte i nie zajmują miejsca", async () => {
+    const store = new Store(await sqlJsDriver());
+    await store.init();
+    for (let i = 0; i < 20; i++) await store.addCards([{ question: `q${i}`, answer: "A", tags: [] }], [], T, { priority: (i % 5) + 1 });
+    expect((await store.getSettings()).learnPriorities).toEqual([1, 2, 3, 4, 5]);
+    await store.saveSettings({ poolSize: 5 });
+    expect((await store.learnPool()).map((c) => c.priority).sort()).toEqual([1, 1, 1, 1, 2]);
+    await store.saveSettings({ learnPriorities: [1] });
+    expect((await store.getSettings()).learnPriorities).toEqual([1]);
+    expect((await store.learnPool()).map((c) => c.priority)).toEqual([1, 1, 1, 1]);
+    await store.saveSettings({ learnPriorities: [2, 3] });
+    // P2 już w puli (1) + reszta P2 i jedna P3 do 5; P1 ukryte nie zajmują miejsca.
+    expect((await store.learnPool()).map((c) => c.priority).sort()).toEqual([2, 2, 2, 2, 3]);
+    await store.saveSettings({ learnPriorities: [1, 2, 3, 4, 5] });
+    expect(await store.learnPool()).toHaveLength(9);
   });
 
   it("pula: dopełnianie do rozmiaru fiszkami z Nauki z wybranej kategorii, w kolejności kategorii i priorytetu", async () => {

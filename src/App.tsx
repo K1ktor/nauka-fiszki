@@ -296,7 +296,7 @@ export default function App() {
             onStart={(sel) => { setLearnSel(sel); setView("learn-session"); }}
             onManage={() => { setManageCats(true); setView("cards"); }}
           >
-            <LearnSettings store={store} />
+            <LearnSettings store={store} onChange={bump} />
           </CategoryBrowser>
         )}
         {view === "learn-session" && (

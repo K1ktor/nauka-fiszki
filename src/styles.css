@@ -380,6 +380,8 @@ input[type="checkbox"] { width: 1.1rem; height: 1.1rem; padding: 0; accent-color
 .new-limit-input { width: 7rem; }
 .retention { margin-top: 1rem; }
 .retention b { min-width: 3rem; }
+.priority-filter { gap: 0.4rem 0.9rem; }
+.learn-settings .priority-filter .check { margin-bottom: 0; }
 .type-answer { margin-top: 1.2rem; font-size: 1.15rem; padding: 0.7rem 0.9rem; }
 .typed { margin-bottom: 1.2rem; padding: 0.7rem 0.9rem; border-radius: 0.6667rem; background: var(--surface-2); }
 .typed.exact { background: color-mix(in srgb, var(--ok) 14%, transparent); }
