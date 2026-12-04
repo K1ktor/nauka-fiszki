@@ -33,6 +33,7 @@ interface Data {
   learnedToday: number;
   reviewsDone: number;
   newTarget: number;
+  learnPriorities: number[];
   progress: ProgressInfo;
   perCard: number;
 }
@@ -86,6 +87,7 @@ export default function Dashboard({ store, version, onStart, onLearn, onImport, 
         learnedToday,
         reviewsDone,
         newTarget: STREAK_NEW_MAX,
+        learnPriorities: settings.learnPriorities,
         progress: computeProgress(cards, history, today, settings.retention),
         perCard: secondsPerCard(times),
       });
@@ -101,7 +103,7 @@ export default function Dashboard({ store, version, onStart, onLearn, onImport, 
   }, [data, today]);
 
   if (!data) return null;
-  const { cards, streak, perDay, forecast, avgWeek, learnedToday, reviewsDone, newTarget, progress, perCard } = data;
+  const { cards, streak, perDay, forecast, avgWeek, learnedToday, reviewsDone, newTarget, learnPriorities, progress, perCard } = data;
 
   if (cards.length === 0) {
     return (
@@ -118,7 +120,7 @@ export default function Dashboard({ store, version, onStart, onLearn, onImport, 
 
   const dueAll = reviewQueue(cards, today);
   const due = selected.length ? reviewQueue(cards, today, selected) : dueAll;
-  const learnLeft = learnCards(cards).length;
+  const learnLeft = learnCards(cards, undefined, learnPriorities).length;
   // Nauka na dziś: ile nowych brakuje do zaliczenia dnia w serii (dziennego limitu już nie ma).
   const newToday = Math.min(learnLeft, Math.max(0, newTarget - learnedToday));
   const reviewedToday = reviewsDone + learnedToday;

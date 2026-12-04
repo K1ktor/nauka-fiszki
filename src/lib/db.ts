@@ -1,7 +1,7 @@
 import { addDays, DayString, diffDays, toDay } from "./dates";
 import { ExportCard, ParsedCard, normalizeTag } from "./csv";
 import {
-  ALL, Category, CategoryRecord, CatSel, childrenOf, clampPriority, DEFAULT_PRIORITY, descendants, ImportPlan, learnOrder,
+  ALL, Category, CategoryRecord, CatSel, childrenOf, clampPriority, DEFAULT_PRIORITY, descendants, ImportPlan, learnOrder, parsePriorities, PRIORITIES,
   normalizeName, normalizeTree, pathString, PLAN_ROOT, PlanRef, selectionMatcher,
 } from "./categories";
 import { isMastered, type ReviewRow } from "./progress";
@@ -64,9 +64,13 @@ export interface Settings {
   typeAnswer: boolean;
   /** Ile fiszek naraz jest w aktywnej puli Nauki. */
   poolSize: number;
+  /** Priorytety (1–5) fiszek pokazywanych w Nauce; domyślnie wszystkie. */
+  learnPriorities: number[];
 }
 
-export const DEFAULT_SETTINGS: Settings = { retention: DEFAULT_RETENTION, typeAnswer: false, poolSize: DEFAULT_POOL_SIZE };
+export const DEFAULT_SETTINGS: Settings = {
+  retention: DEFAULT_RETENTION, typeAnswer: false, poolSize: DEFAULT_POOL_SIZE, learnPriorities: [...PRIORITIES],
+};
 
 export function isNew(card: Card): boolean {
   return card.lastReviewed === null;
@@ -85,17 +89,17 @@ export function reviewQueue(cards: Card[], today: DayString, tags: string[] = []
     .sort((a, b) => (a.dueDate === b.dueDate ? a.id - b.id : a.dueDate < b.dueDate ? -1 : 1));
 }
 
-/** Aktywne fiszki w trybie Nauka (z wybranej kategorii). */
-export function learnCards(cards: Card[], inCat: CatMatch = anyCat): Card[] {
-  return cards.filter((c) => !c.suspended && c.stage === "learn" && inCat(c.category));
+/** Aktywne fiszki w trybie Nauka (z wybranej kategorii i z zaznaczonymi priorytetami). */
+export function learnCards(cards: Card[], inCat: CatMatch = anyCat, priorities?: readonly number[]): Card[] {
+  return cards.filter((c) => !c.suspended && c.stage === "learn" && inCat(c.category) && (!priorities || priorities.includes(c.priority)));
 }
 
 /**
  * Przesuwane okno puli: fiszki już w puli (z wybranej kategorii) + kolejne fiszki z Nauki w kolejności nauki
  * (kolejność kategorii w drzewie, potem priorytet), aż pula osiągnie `size`. Zwraca identyfikatory do dopisania.
  */
-export function poolAdditions(cards: Card[], cats: Category[], sel: CatSel, size: number): number[] {
-  const learn = learnCards(cards, selectionMatcher(cats, sel));
+export function poolAdditions(cards: Card[], cats: Category[], sel: CatSel, size: number, priorities?: readonly number[]): number[] {
+  const learn = learnCards(cards, selectionMatcher(cats, sel), priorities);
   const have = learn.filter((c) => c.inPool).length;
   if (have >= size) return [];
   return learn.filter((c) => !c.inPool).sort(learnOrder(cats)).slice(0, size - have).map((c) => c.id);
@@ -458,6 +462,7 @@ export class Store {
       retention: m.retention === undefined ? DEFAULT_SETTINGS.retention : clampRetention(Number(m.retention)),
       typeAnswer: m.typeAnswer === "1",
       poolSize: m.poolSize === undefined ? DEFAULT_POOL_SIZE : clampPoolSize(Number(m.poolSize)),
+      learnPriorities: parsePriorities(m.learnPriorities),
     };
   }
 
@@ -466,6 +471,7 @@ export class Store {
     if (patch.retention !== undefined) await put("retention", String(clampRetention(patch.retention)));
     if (patch.typeAnswer !== undefined) await put("typeAnswer", patch.typeAnswer ? "1" : "0");
     if (patch.poolSize !== undefined) await put("poolSize", String(clampPoolSize(patch.poolSize)));
+    if (patch.learnPriorities !== undefined) await put("learnPriorities", parsePriorities(patch.learnPriorities.join(",")).join(","));
     await put("settings_updated_at", now());
     this.changed();
   }
@@ -632,14 +638,15 @@ export class Store {
    * i priorytetu) do rozmiaru z ustawień (pula zapisuje się w bazie między sesjami) i zwraca fiszki z puli.
    */
   async learnPool(sel: CatSel = ALL): Promise<Card[]> {
-    const [{ poolSize }, cats] = await Promise.all([this.getSettings(), this.listCategories()]);
+    const [{ poolSize, learnPriorities }, cats] = await Promise.all([this.getSettings(), this.listCategories()]);
     let all = await this.listCards();
-    const add = poolAdditions(all, cats, sel, poolSize);
+    // Fiszki z odznaczonym priorytetem zostają w puli, ale są ukryte i nie zajmują w niej miejsca.
+    const add = poolAdditions(all, cats, sel, poolSize, learnPriorities);
     if (add.length > 0) {
       for (const id of add) await this.db.execute(`UPDATE cards SET in_pool = 1 WHERE id = $1`, [id]);
       all = await this.listCards();
     }
-    return learnCards(all, selectionMatcher(cats, sel)).filter((c) => c.inPool);
+    return learnCards(all, selectionMatcher(cats, sel), learnPriorities).filter((c) => c.inPool);
   }
 
   /**

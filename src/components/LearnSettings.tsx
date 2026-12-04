@@ -2,10 +2,11 @@ import { IconText } from "./Icon";
 import { useEffect, useState } from "react";
 import { DEFAULT_SETTINGS, Settings, Store } from "../lib/db";
 import { MAX_RETENTION, MIN_RETENTION } from "../lib/scheduler";
+import { PRIORITIES } from "../lib/categories";
 import { clampPoolSize, MAX_POOL_SIZE, MIN_POOL_SIZE, STREAK_NEW_MAX } from "../lib/learn";
 
-/** Ustawienia nauki (zwinięte pod kafelkami w zakładce Nauka): pula, wpisywanie odpowiedzi, skuteczność FSRS. */
-export default function LearnSettings({ store }: { store: Store }) {
+/** Ustawienia nauki (zwinięte pod kafelkami w zakładce Nauka): pula, priorytety, wpisywanie odpowiedzi, skuteczność FSRS. */
+export default function LearnSettings({ store, onChange }: { store: Store; onChange?: () => void }) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [poolText, setPoolText] = useState("");
 
@@ -23,6 +24,12 @@ export default function LearnSettings({ store }: { store: Store }) {
     store.saveSettings(patch);
   };
   const retentionPct = Math.round(settings.retention * 100);
+  const togglePriority = (p: number, on: boolean) => {
+    const next = on ? [...settings.learnPriorities, p].sort((a, b) => a - b) : settings.learnPriorities.filter((x) => x !== p);
+    if (next.length === 0) return; // co najmniej jeden priorytet musi zostać zaznaczony
+    setSettings({ ...settings, learnPriorities: next });
+    store.saveSettings({ learnPriorities: next }).then(() => onChange?.());
+  };
 
   return (
     <details className="panel learn-settings settings-fold">
@@ -48,6 +55,24 @@ export default function LearnSettings({ store }: { store: Store }) {
         Ile fiszek ćwiczysz jednocześnie w Nauce ({MIN_POOL_SIZE}–{MAX_POOL_SIZE}, domyślnie 20). Gdy fiszka zbierze 3 oceny ≥4★ z rzędu,
         przechodzi do Powtórki, a na jej miejsce wchodzi następna z kolejki. Bez dziennego limitu – dzień do serii zalicza
         komplet powtórek albo {STREAK_NEW_MAX} nauczonych fiszek.
+      </p>
+
+      <div className="retention priority-filter" role="group" aria-label="Priorytety w Nauce">
+        <span>Ucz się priorytetów</span>
+        {PRIORITIES.map((p) => {
+          const on = settings.learnPriorities.includes(p);
+          const last = on && settings.learnPriorities.length === 1;
+          return (
+            <label key={p} className="check normal" title={last ? "Musi zostać zaznaczony co najmniej jeden priorytet" : undefined}>
+              <input type="checkbox" checked={on} disabled={last} onChange={(e) => togglePriority(p, e.target.checked)} />
+              P{p}
+            </label>
+          );
+        })}
+      </div>
+      <p className="muted small">
+        Nauka pokazuje tylko fiszki z zaznaczonymi priorytetami (P1 = najważniejsze). Odznaczone czekają w Nauce,
+        aż znów je zaznaczysz. Powtórka i tryb swobodny pokazują wszystko.
       </p>
 
       <label className="check normal">

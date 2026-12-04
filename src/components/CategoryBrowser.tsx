@@ -1,6 +1,6 @@
 import Icon from "./Icon";
 import { ReactNode, useEffect, useMemo, useState } from "react";
-import { Card, learnCards, learnProgress, reviewQueue, reviewTodayProgress, stageProgress, Store } from "../lib/db";
+import { Card, DEFAULT_SETTINGS, learnCards, learnProgress, reviewQueue, reviewTodayProgress, stageProgress, Store } from "../lib/db";
 import { ALL, Category, CatSel, childrenOf, pathOf, selectionMatcher, UNCATEGORIZED, UNCATEGORIZED_NAME } from "../lib/categories";
 import { DayString, toDay } from "../lib/dates";
 import Mascot from "./Mascot";
@@ -68,11 +68,12 @@ const MODE_TITLE: Record<BrowserMode, string> = {
 const fiszek = (n: number) => `${n} ${plural(n, "fiszka", "fiszki", "fiszek")}`;
 
 /** Liczby i pasek postępu dla zbioru fiszek – osobno dla każdej zakładki. */
-function statsFor(mode: BrowserMode, list: Card[], today: DayString, reviewed: Set<number>): Stats {
+function statsFor(mode: BrowserMode, list: Card[], today: DayString, reviewed: Set<number>, priorities: number[]): Stats {
   if (mode === "learn") {
-    const count = learnCards(list).length;
+    const count = learnCards(list, undefined, priorities).length;
     const { inReview, total } = learnProgress(list);
-    const learned = total > 0 && count === 0;
+    // „Nauczone” tylko gdy w Nauce nie zostało nic – także fiszek z odznaczonymi priorytetami.
+    const learned = total > 0 && inReview === total;
     return {
       count,
       learned,
@@ -127,16 +128,21 @@ export default function CategoryBrowser({ store, version, mode, level, onLevel, 
   const [cards, setCards] = useState<Card[] | null>(null);
   const [cats, setCats] = useState<Category[]>([]);
   const [reviewed, setReviewed] = useState<Set<number>>(new Set());
+  const [priorities, setPriorities] = useState<number[]>(DEFAULT_SETTINGS.learnPriorities);
   const today = toDay();
 
   useEffect(() => {
-    Promise.all([store.listCards(), store.listCategories(), mode === "review" ? store.reviewedTodayIds(today) : Promise.resolve(new Set<number>())]).then(
-      ([c, k, r]) => {
-        setCards(c);
-        setCats(k);
-        setReviewed(r);
-      },
-    );
+    Promise.all([
+      store.listCards(),
+      store.listCategories(),
+      mode === "review" ? store.reviewedTodayIds(today) : Promise.resolve(new Set<number>()),
+      store.getSettings(),
+    ]).then(([c, k, r, s]) => {
+      setCards(c);
+      setCats(k);
+      setReviewed(r);
+      setPriorities(s.learnPriorities);
+    });
   }, [store, version, mode, today]);
 
   // Poziom, którego już nie ma (np. kategoria usunięta na innym urządzeniu) → najwyższy.
@@ -151,7 +157,7 @@ export default function CategoryBrowser({ store, version, mode, level, onLevel, 
       const m = selectionMatcher(cats, sel);
       return active.filter((c) => m(c.category));
     };
-    const stats = (list: Card[]) => statsFor(mode, list, today, reviewed);
+    const stats = (list: Card[]) => statsFor(mode, list, today, reviewed, priorities);
     let tiles: Tile[] = childrenOf(cats, level).map((c, i) => ({
       sel: c.uid,
       name: c.name,
@@ -166,7 +172,7 @@ export default function CategoryBrowser({ store, version, mode, level, onLevel, 
     // Powtórka: kategorie w całości powtórzone albo bez fiszek w Powtórce nie są pokazywane.
     if (mode === "review") tiles = tiles.filter((t) => t.count > 0);
     return { all: stats(pick(level ?? ALL)), tiles };
-  }, [cards, cats, level, mode, today, reviewed, filter]);
+  }, [cards, cats, level, mode, today, reviewed, filter, priorities]);
 
   useEffect(() => {
     if (level === null) return;
@@ -236,7 +242,13 @@ export default function CategoryBrowser({ store, version, mode, level, onLevel, 
           <div className="cat-all">
             <button className="primary big cat-all-btn" disabled={all.count === 0} onClick={() => onStart(level ?? ALL)}>
               Wszystko
-              <span className="cat-all-count">{all.count > 0 ? unit(all.count) : learn ? "wszystko nauczone ✓" : "brak fiszek"}</span>
+              <span className="cat-all-count">{all.count > 0
+                  ? unit(all.count)
+                  : learn && all.learned
+                    ? "wszystko nauczone ✓"
+                    : learn && all.segments[1].n > 0
+                      ? "brak fiszek z wybranymi priorytetami"
+                      : "brak fiszek"}</span>
             </button>
             <ProgressBar segments={all.segments} />
           </div>

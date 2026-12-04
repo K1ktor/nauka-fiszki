@@ -37,6 +37,12 @@ export function clampPriority(n: unknown): number {
   return Math.min(MAX_PRIORITY, Math.max(MIN_PRIORITY, v));
 }
 
+/** Priorytety pokazywane w Nauce, zapisane jako „1,2,3”. Puste/niepoprawne → wszystkie. */
+export function parsePriorities(raw: string | undefined | null): number[] {
+  const set = new Set((raw ?? "").split(",").map((x) => Math.round(Number(x))).filter((n) => n >= MIN_PRIORITY && n <= MAX_PRIORITY));
+  return set.size > 0 ? [...set].sort((a, b) => a - b) : [...PRIORITIES];
+}
+
 /** „P2”, „p2”, „2” → 2; puste albo niepoprawne → null. */
 export function parsePriority(raw: string | undefined): number | null {
   const m = /^\s*p?\s*(\d+)\s*$/i.exec(raw ?? "");
