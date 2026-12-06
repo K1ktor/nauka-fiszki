@@ -1,6 +1,6 @@
 [package]
 name = "fiszki"
-version = "0.16.0"
+version = "0.16.2"
 description = "Lokalna aplikacja do nauki z fiszkami i powtórkami"
 edition = "2021"
 
@@ -37,3 +37,5 @@ webpki-root-certs = "1"
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+# Uruchamianie aplikacji razem z systemem (Windows: wpis w rejestrze HKCU\...\Run).
+tauri-plugin-autostart = "2"
