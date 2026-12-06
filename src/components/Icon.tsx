@@ -9,7 +9,7 @@ export type IconName =
   | "today" | "learn" | "review" | "shuffle" | "cards" | "add"
   | "menu" | "close" | "back" | "forward" | "chevron" | "play" | "check"
   | "settings" | "folder" | "download" | "edit" | "trash" | "sleep" | "wake"
-  | "sun" | "moon" | "monitor" | "sound" | "mute" | "sparkle" | "copy" | "file"
+  | "sun" | "moon" | "monitor" | "sound" | "mute" | "power" | "sparkle" | "copy" | "file"
   | "flame" | "cloud" | "plus" | "pen" | "up" | "down" | "phone" | "laptop" | "trophy";
 
 const P: Record<IconName, ReactNode> = {
@@ -137,6 +137,12 @@ const P: Record<IconName, ReactNode> = {
     <>
       <path className="ic-fill" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
       <path d="M16 9.5l5 5M21 9.5l-5 5" />
+    </>
+  ),
+  power: (
+    <>
+      <path d="M12 3.5v8" />
+      <path d="M7.2 6.6a7 7 0 1 0 9.6 0" />
     </>
   ),
   sparkle: (

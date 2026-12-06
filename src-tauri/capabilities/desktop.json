@@ -1,13 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "desktop",
-  "description": "Automatyczne aktualizacje – tylko na komputerze",
+  "description": "Automatyczne aktualizacje i autostart – tylko na komputerze",
   "platforms": ["linux", "macOS", "windows"],
   "windows": [
     "main"
   ],
   "permissions": [
     "updater:default",
-    "process:allow-restart"
+    "process:allow-restart",
+    "autostart:default"
   ]
 }

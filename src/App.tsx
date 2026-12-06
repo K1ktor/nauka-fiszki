@@ -20,6 +20,7 @@ import { Account, watchAccount } from "./lib/auth";
 import { applyTheme, loadTheme, Theme } from "./lib/theme";
 import { useCloudSync } from "./lib/useCloudSync";
 import { setSoundsEnabled, sfx, soundsEnabled } from "./lib/sounds";
+import { autostartAvailable, initAutostart, setAutostart } from "./lib/autostart";
 import Splash, { BootStage } from "./components/Splash";
 import Icon, { IconName, IconText } from "./components/Icon";
 
@@ -93,6 +94,16 @@ export default function App() {
     setSoundsEnabled(!sound);
     setSound(!sound);
     if (!sound) sfx("ocena_srednia");
+  };
+  // Autostart z systemem (tylko komputer); null = niedostępny lub jeszcze nieodczytany.
+  const [autostart, setAutostartState] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!autostartAvailable()) return;
+    initAutostart().then(setAutostartState).catch(() => setAutostartState(null));
+  }, []);
+  const toggleAutostart = () => {
+    if (autostart === null) return;
+    setAutostart(!autostart).then(setAutostartState).catch(() => {});
   };
   const changeTheme = (t: Theme) => {
     applyTheme(t);
@@ -273,6 +284,13 @@ export default function App() {
             <input type="checkbox" role="switch" checked={sound} onChange={toggleSound} aria-label="Dźwięki" />
             <span className={sound ? "switch-track on" : "switch-track"} aria-hidden="true"><span className="switch-knob" /></span>
           </label>
+          {autostart !== null && (
+            <label className="sound-switch" title={autostart ? "Fiszki uruchamiają się razem z Windowsem" : "Fiszki nie uruchamiają się same"}>
+              <span className="ic-text"><Icon name="power" /> Start z Windowsem</span>
+              <input type="checkbox" role="switch" checked={autostart} onChange={toggleAutostart} aria-label="Start z Windowsem" />
+              <span className={autostart ? "switch-track on" : "switch-track"} aria-hidden="true"><span className="switch-knob" /></span>
+            </label>
+          )}
           {!isTauri() && <div className="hint">Tryb przeglądarki: dane w localStorage</div>}
           {appVersion && <div className="app-version">Wersja {appVersion}</div>}
         </div>
