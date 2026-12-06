@@ -38,8 +38,10 @@ interface Stats {
   meta: string;
   /** Krótka wersja na telefon: samo x/y. */
   short: string;
-  /** Nauka: wszystkie fiszki kategorii są już w Powtórce. */
+  /** Nauka: wszystkie fiszki kategorii (z wybranymi priorytetami) są już w Powtórce. */
   learned: boolean;
+  /** Nauka: kategoria ma fiszki, ale żadnej z wybranymi priorytetami. */
+  noneWithPriority?: boolean;
 }
 
 interface Tile extends Stats {
@@ -70,18 +72,23 @@ const fiszek = (n: number) => `${n} ${plural(n, "fiszka", "fiszki", "fiszek")}`;
 /** Liczby i pasek postępu dla zbioru fiszek – osobno dla każdej zakładki. */
 function statsFor(mode: BrowserMode, list: Card[], today: DayString, reviewed: Set<number>, priorities: number[]): Stats {
   if (mode === "learn") {
-    const count = learnCards(list, undefined, priorities).length;
-    const { inReview, total } = learnProgress(list);
-    // „Nauczone” tylko gdy w Nauce nie zostało nic – także fiszek z odznaczonymi priorytetami.
+    // Liczby i pasek tylko dla fiszek z priorytetami zaznaczonymi w Ustawieniach nauki (np. same P1 → 30/50 zamiast 140/200).
+    const picked = list.filter((c) => priorities.includes(c.priority));
+    const count = learnCards(picked).length;
+    const { inReview, total } = learnProgress(picked);
     const learned = total > 0 && inReview === total;
+    const noneWithPriority = total === 0 && list.some((c) => !c.suspended);
     return {
       count,
       learned,
+      noneWithPriority,
       segments: [
         { cls: "m-violet", n: inReview, label: "w Powtórce" },
         { cls: "m-new", n: total - inReview, label: "jeszcze w Nauce" },
       ],
-      meta: learned ? `${total}/${total} w Powtórce` : `${count} do nauki · ${inReview}/${total} w Powtórce`,
+      meta: noneWithPriority
+        ? "brak fiszek z wybranymi priorytetami"
+        : learned ? `${total}/${total} w Powtórce` : `${count} do nauki · ${inReview}/${total} w Powtórce`,
       short: `${inReview}/${total}`,
     };
   }
@@ -246,7 +253,7 @@ export default function CategoryBrowser({ store, version, mode, level, onLevel, 
                   ? unit(all.count)
                   : learn && all.learned
                     ? "wszystko nauczone ✓"
-                    : learn && all.segments[1].n > 0
+                    : all.noneWithPriority
                       ? "brak fiszek z wybranymi priorytetami"
                       : "brak fiszek"}</span>
             </button>
