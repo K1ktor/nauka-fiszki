@@ -77,6 +77,10 @@ pub fn run() {
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_opener::init()).plugin(tauri_plugin_fs::init());
 
+    // Powiadomienia o nauce planowane w systemie (przypomnienia, seria, nowe fiszki, podsumowanie tygodnia).
+    #[cfg(mobile)]
+    let builder = builder.plugin(tauri_plugin_notification::init());
+
     // Logowanie Google systemowym okienkiem Androida.
     #[cfg(target_os = "android")]
     let builder = builder.plugin(auth::android::init());

@@ -507,6 +507,18 @@ export class Store {
     return Number(r?.n ?? 0);
   }
 
+  /** Ile ocen wystawiono danego dnia w Nauce (powiadomienie o nowych fiszkach znika po dzisiejszej Nauce). */
+  async learnRatingsOn(day: DayString): Promise<number> {
+    const [r] = await this.db.select<{ n: number }>(`SELECT COUNT(*) AS n FROM reviews WHERE review_day = $1 AND mode = 'learn'`, [day]);
+    return Number(r?.n ?? 0);
+  }
+
+  /** Ile fiszek przeszło z Nauki do Powtórki w dniach [from, to] (podsumowanie tygodnia). */
+  async learnedBetween(from: DayString, to: DayString): Promise<number> {
+    const [r] = await this.db.select<{ n: number }>(`SELECT COUNT(*) AS n FROM cards WHERE learned_day >= $1 AND learned_day <= $2`, [from, to]);
+    return Number(r?.n ?? 0);
+  }
+
   /** Ile ocen wystawiono dziś w Powtórce. */
   async reviewsDoneToday(today: DayString): Promise<number> {
     const [r] = await this.db.select<{ n: number }>(

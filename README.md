@@ -219,6 +219,12 @@ Ta sama aplikacja działa na telefonie (Tauri 2, projekt Android w `src-tauri/ge
   klienta internetowego Firebase. W Google Cloud jest klient OAuth typu Android (pakiet `pl.fiszki.nauka` + SHA-1 klucza podpisu).
   Przeglądarka nie działa: Android usypia aplikację w tle i nikt nie odbiera powrotu z Google.
 - **Układ:** na wąskim ekranie zakładki są na dolnym pasku, a konto, motyw i dźwięki pod przyciskiem ☰ w prawym górnym rogu.
+- **Powiadomienia** (od 0.17.0, `src/lib/reminders.ts` + `notify.ts`, `tauri-plugin-notification`): codzienne przypomnienie
+  o wybranej godzinie z liczbą powtórek, ratowanie serii o 21:00 (gdy dzień nie jest zaliczony), nowe fiszki w Nauce
+  (2 h po przypomnieniu, jeśli nie było Nauki) i podsumowanie tygodnia w niedzielę o 19:00. Ustawienia w menu ☰:
+  godzina, przełącznik każdego rodzaju, cisza nocna (domyślnie 22:00–8:00; powiadomienie przesuwa się przed nią albo
+  na jej koniec). Aplikacja planuje je w systemie na 14 dni naprzód przy starcie, po każdej zmianie i przy wyjściu,
+  więc działają przy zamkniętej aplikacji i po restarcie telefonu. Ustawienia są zapisane tylko na tym telefonie.
 - **Budowanie:** workflow `.github/workflows/android.yml` (przy każdym PR – APK w „Artifacts”; przy wydaniu – dołączany do wydania).
   Lokalnie: Android Studio + NDK, `npm run tauri android build -- --apk`.
 - **Klucz podpisu:** sekrety repozytorium `ANDROID_KEYSTORE` (plik `.jks` zakodowany base64, alias `fiszki`) i `ANDROID_KEY_PASSWORD`.

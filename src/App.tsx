@@ -22,6 +22,8 @@ import { useCloudSync } from "./lib/useCloudSync";
 import { setSoundsEnabled, sfx, soundsEnabled } from "./lib/sounds";
 import Splash, { BootStage } from "./components/Splash";
 import Icon, { IconName, IconText } from "./components/Icon";
+import ReminderSettings from "./components/ReminderSettings";
+import { REMINDERS_CHANGED, remindersSupported, rescheduleReminders } from "./lib/notify";
 
 /** Ekran ładowania widać co najmniej tyle, żeby animacja logo nie mignęła. */
 const SPLASH_MIN_MS = 1100;
@@ -123,6 +125,26 @@ export default function App() {
       }
     })();
   }, []);
+
+  // Powiadomienia (Android): przeplanowanie po starcie, po zmianach (z opóźnieniem), po zmianie ustawień i przy wyjściu z aplikacji.
+  useEffect(() => {
+    if (!store || onboarding || !remindersSupported()) return;
+    const t = setTimeout(() => rescheduleReminders(store), 3000);
+    return () => clearTimeout(t);
+  }, [store, onboarding, version]);
+  useEffect(() => {
+    if (!store || !remindersSupported()) return;
+    const now = () => rescheduleReminders(store);
+    const onHide = () => {
+      if (document.visibilityState === "hidden") now();
+    };
+    window.addEventListener(REMINDERS_CHANGED, now);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener(REMINDERS_CHANGED, now);
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, [store]);
 
   // Ekran ładowania: baza → konto (Firebase odczytuje zapisaną sesję) → pierwsza synchronizacja.
   const syncing = !!account && (sync.status.state === "off" || sync.status.state === "syncing");
@@ -273,6 +295,7 @@ export default function App() {
             <input type="checkbox" role="switch" checked={sound} onChange={toggleSound} aria-label="Dźwięki" />
             <span className={sound ? "switch-track on" : "switch-track"} aria-hidden="true"><span className="switch-knob" /></span>
           </label>
+          {remindersSupported() && <ReminderSettings />}
           {!isTauri() && <div className="hint">Tryb przeglądarki: dane w localStorage</div>}
           {appVersion && <div className="app-version">Wersja {appVersion}</div>}
         </div>
