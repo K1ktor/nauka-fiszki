@@ -1,6 +1,6 @@
 [package]
 name = "fiszki"
-version = "0.16.0"
+version = "0.17.0"
 description = "Lokalna aplikacja do nauki z fiszkami i powtórkami"
 edition = "2021"
 
@@ -29,6 +29,8 @@ getrandom = "0.3"
 tauri-plugin-opener = "2"
 # Zapis eksportu CSV do miejsca wybranego w Androidzie (adres content://).
 tauri-plugin-fs = "2"
+# Powiadomienia o nauce (zaplanowane w Androidzie, działają przy zamkniętej aplikacji).
+tauri-plugin-notification = "2"
 
 [target.'cfg(target_os = "android")'.dependencies]
 # Certyfikaty głównych urzędów do połączenia z Google (na Androidzie nie używamy weryfikatora systemowego).

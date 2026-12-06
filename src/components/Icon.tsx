@@ -9,7 +9,7 @@ export type IconName =
   | "today" | "learn" | "review" | "shuffle" | "cards" | "add"
   | "menu" | "close" | "back" | "forward" | "chevron" | "play" | "check"
   | "settings" | "folder" | "download" | "edit" | "trash" | "sleep" | "wake"
-  | "sun" | "moon" | "monitor" | "sound" | "mute" | "sparkle" | "copy" | "file"
+  | "sun" | "moon" | "monitor" | "sound" | "mute" | "bell" | "sparkle" | "copy" | "file"
   | "flame" | "cloud" | "plus" | "pen" | "up" | "down" | "phone" | "laptop" | "trophy";
 
 const P: Record<IconName, ReactNode> = {
@@ -131,6 +131,13 @@ const P: Record<IconName, ReactNode> = {
     <>
       <path className="ic-fill" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
       <path d="M15.5 9a4 4 0 0 1 0 6M18.2 6.3a7.8 7.8 0 0 1 0 11.4" />
+    </>
+  ),
+  // Powiadomienia: dzwonek
+  bell: (
+    <>
+      <path className="ic-fill" d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z" />
+      <path d="M10 21h4" />
     </>
   ),
   mute: (
